@@ -848,10 +848,10 @@ export const SALES_TASK_CATEGORIES: SalesTaskCategoryDef[] = [
 
 // -------------------------------------------------------------
 // METAS FINANCIERAS OFICIALES DE COMERCIALIZACIÓN (MXN)
-// Vigencia a partir de Enero 2027
+// Vigencia activa desde el año en curso (2026)
 // -------------------------------------------------------------
-export const COMMERCIAL_GOALS_START_YEAR = 2027;
-export const COMMERCIAL_GOALS_START_DATE = '2027-01-01';
+export const COMMERCIAL_GOALS_START_YEAR = 2026;
+export const COMMERCIAL_GOALS_START_DATE = '2026-01-01';
 
 export const COMMERCIAL_EXECUTIVE_GOALS = TEAM_USERS_DIRECTORY.filter(
   (u) => typeof u.commercialGoalMXN === 'number'

@@ -241,7 +241,7 @@ export function CommercialMetricsTab({
   const currentYearNum = now.getFullYear();
   const currentYearStr = String(currentYearNum);
   const currentMonthKey = String(now.getMonth() + 1).padStart(2, '0');
-  const defaultGoalYearStr = String(Math.max(COMMERCIAL_GOALS_START_YEAR, currentYearNum));
+  const defaultGoalYearStr = currentYearStr;
 
   const [totalGoalMXN, setTotalGoalMXN] = useState<number>(COMMERCIAL_ANNUAL_GOAL_MXN);
   const [isEditingGoal, setIsEditingGoal] = useState(false);
@@ -249,29 +249,21 @@ export function CommercialMetricsTab({
   const [metricsYear, setMetricsYear] = useState<string>(defaultGoalYearStr);
   const [monthlyScope, setMonthlyScope] = useState<'empresarial_otam' | 'all'>('empresarial_otam');
   const [cadenceView, setCadenceView] = useState<'annual' | 'monthly'>('monthly');
-  const [focusMonthKey, setFocusMonthKey] = useState<string>(
-    currentYearNum < COMMERCIAL_GOALS_START_YEAR ? '01' : currentMonthKey
-  );
+  const [focusMonthKey, setFocusMonthKey] = useState<string>(currentMonthKey);
 
   const focusMonthLabel =
     COMMERCIAL_MONTHLY_OTAM_GOALS.find((m) => m.monthKey === focusMonthKey)?.label || 'Enero';
 
-  const isPreStartWindow =
-    (metricsYear === '2027' || metricsYear === 'since_2027') &&
-    currentYearNum < COMMERCIAL_GOALS_START_YEAR;
+  const isPreStartWindow = false;
 
   const periodLabel =
-    metricsYear === 'since_2027'
-      ? 'Acumulado desde Enero 2027'
-      : metricsYear === 'all'
+    metricsYear === 'all'
       ? 'Todo el histórico'
-      : metricsYear === '2027'
-      ? 'Año 2027 (a partir de Ene 2027)'
       : `Año ${metricsYear}`;
 
-  // Lista de años disponibles a partir de eventos + 2027 (inicio oficial de metas) + año actual
+  // Lista de años disponibles a partir de eventos + año actual
   const availableYears = useMemo(() => {
-    const years = new Set<string>([String(COMMERCIAL_GOALS_START_YEAR), currentYearStr]);
+    const years = new Set<string>([currentYearStr]);
     deals.forEach((d) => {
       const parsed = getDealYearAndMonth(d);
       if (parsed) years.add(parsed.year);
@@ -281,22 +273,9 @@ export function CommercialMetricsTab({
 
   const matchesMetricsPeriod = (deal: HotelDeal): boolean => {
     if (metricsYear === 'all') return true;
-    const rawDate = (deal.checkInDate || deal.createdAt || '').trim().slice(0, 10);
-    if (metricsYear === 'since_2027') {
-      return rawDate >= COMMERCIAL_GOALS_START_DATE;
-    }
     const parsed = getDealYearAndMonth(deal);
     return parsed?.year === metricsYear;
   };
-
-  const pre2027DealsCount = useMemo(
-    () =>
-      deals.filter((d) => {
-        const rawDate = (d.checkInDate || d.createdAt || '').trim().slice(0, 10);
-        return rawDate > '' && rawDate < COMMERCIAL_GOALS_START_DATE;
-      }).length,
-    [deals]
-  );
 
   const periodDeals = useMemo(
     () => deals.filter(matchesMetricsPeriod),
@@ -554,9 +533,8 @@ export function CommercialMetricsTab({
       const pipelineProgress = calculateProgressPercent(pipeline, monthDef.goalMXN);
 
       const isActiveCurrentMonth =
-        !isPreStartWindow &&
         monthDef.monthKey === currentMonthKey &&
-        (metricsYear === currentYearStr || metricsYear === 'since_2027' || metricsYear === 'all');
+        (metricsYear === currentYearStr || metricsYear === 'all');
 
       return {
         ...monthDef,
@@ -612,8 +590,8 @@ export function CommercialMetricsTab({
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-mono font-bold uppercase tracking-wider">
                 MXN
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30 text-[10px] font-mono font-bold uppercase tracking-wider">
-                Desde Ene 2027
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/30 text-[10px] font-mono font-bold uppercase tracking-wider">
+                Vigente {currentYearStr}
               </span>
             </div>
             <h3 className="font-editorial text-2xl sm:text-3xl font-bold tracking-tight">
@@ -636,10 +614,9 @@ export function CommercialMetricsTab({
               >
                 {availableYears.map((yr) => (
                   <option key={yr} value={yr}>
-                    {yr === '2027' ? 'Año 2027 (Inicio Ene 2027)' : `Año ${yr}`}
+                    {yr === currentYearStr ? `Año ${yr} (En curso)` : `Año ${yr}`}
                   </option>
                 ))}
-                <option value="since_2027">Acumulado desde Ene 2027</option>
                 <option value="all">Todo el histórico</option>
               </select>
             </div>
@@ -697,22 +674,6 @@ export function CommercialMetricsTab({
           </div>
         </div>
 
-        {(isPreStartWindow || pre2027DealsCount > 0) && (metricsYear === '2027' || metricsYear === 'since_2027') && (
-          <div className="text-[11px] bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-stone-200">
-            <span>
-              🗓️ Conteo vigente desde el <strong className="text-white">1 de enero de 2027</strong>.
-            </span>
-            {pre2027DealsCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setMetricsYear('2026')}
-                className="text-amber-300 hover:text-amber-200 font-semibold underline cursor-pointer"
-              >
-                Ver {pre2027DealsCount} evento(s) de 2026
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
       {/* SECCIÓN 1: META ANUAL DEL GRUPO ($114,000,000 MXN = $84M Hoteles + $30M Empresariales/OTAM) */}
@@ -938,10 +899,9 @@ export function CommercialMetricsTab({
             >
               {availableYears.map((yr) => (
                 <option key={yr} value={yr}>
-                  {yr === '2027' ? 'Año 2027 (Inicio Ene 2027)' : `Año ${yr}`}
+                  {yr === currentYearStr ? `Año ${yr} (En curso)` : `Año ${yr}`}
                 </option>
               ))}
-              <option value="since_2027">Desde Ene 2027</option>
               <option value="all">Todo el histórico</option>
             </select>
           </div>
@@ -995,7 +955,7 @@ export function CommercialMetricsTab({
           <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 flex flex-col justify-between space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] uppercase font-bold text-emerald-800 tracking-wider">
-                {isPreStartWindow ? `Inicio Metas · ${spotlightMonthMetric.label} 2027` : `Mes en Curso · ${spotlightMonthMetric.label}`}
+                {`Mes en Curso · ${spotlightMonthMetric.label}`}
               </span>
               <span className={`text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-full border ${getPercentBadgeClass(spotlightMonthMetric.progress.raw)}`}>
                 {spotlightMonthMetric.progress.formatted}
