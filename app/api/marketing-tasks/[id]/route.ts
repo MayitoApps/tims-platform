@@ -40,7 +40,19 @@ export async function PUT(
     if (Object.keys(updates).length === 1 && updates.stage) {
       await sql`
         UPDATE marketing_tasks
-        SET stage = ${updates.stage}, updated_at = CURRENT_TIMESTAMP
+        SET
+          stage = ${updates.stage},
+          completed_at = CASE WHEN ${updates.stage === 'aprobado'} THEN COALESCE(completed_at, ${new Date().toISOString()}) ELSE NULL END,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${id};
+      `;
+    } else if (updates.stage && updates.completedAt !== undefined && Object.keys(updates).length === 2) {
+      await sql`
+        UPDATE marketing_tasks
+        SET
+          stage = ${updates.stage},
+          completed_at = ${updates.completedAt || null},
+          updated_at = CURRENT_TIMESTAMP
         WHERE id = ${id};
       `;
     } else if (Object.keys(updates).length === 1 && updates.checklist) {
@@ -74,6 +86,7 @@ export async function PUT(
           format = COALESCE(${updates.format}, format),
           hotel_targets = COALESCE(${updates.hotelTargets ? JSON.stringify(updates.hotelTargets) : null}::jsonb, hotel_targets),
           assigned_email = COALESCE(${updates.assignedEmail}, assigned_email),
+          completed_at = CASE WHEN ${updates.completedAt !== undefined} THEN ${updates.completedAt || null} ELSE completed_at END,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ${id};
       `;

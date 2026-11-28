@@ -107,6 +107,7 @@ export async function ensureTables(): Promise<boolean> {
     await sql`ALTER TABLE marketing_tasks ADD COLUMN IF NOT EXISTS format TEXT;`;
     await sql`ALTER TABLE marketing_tasks ADD COLUMN IF NOT EXISTS hotel_targets JSONB DEFAULT '[]'::jsonb;`;
     await sql`ALTER TABLE marketing_tasks ADD COLUMN IF NOT EXISTS assigned_email TEXT;`;
+    await sql`ALTER TABLE marketing_tasks ADD COLUMN IF NOT EXISTS completed_at TEXT;`;
 
     // 3. Marketing Campaigns Table
     await sql`
@@ -423,7 +424,8 @@ export function mapRowToMarketingTask(row: any): MarketingTask {
     assetUrl: row.asset_url || undefined,
     checklist: typeof row.checklist === 'string' ? JSON.parse(row.checklist) : (row.checklist || []),
     comments: typeof row.comments === 'string' ? JSON.parse(row.comments) : (row.comments || []),
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    completedAt: row.completed_at || undefined
   };
 }
 

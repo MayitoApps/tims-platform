@@ -78,7 +78,8 @@ export async function POST(request: Request) {
       comments: Array.isArray(raw.comments) ? raw.comments : [],
       format: raw.format || undefined,
       hotelTargets: Array.isArray(raw.hotelTargets) ? raw.hotelTargets : [],
-      createdAt
+      createdAt,
+      completedAt: raw.completedAt || (raw.stage === 'aprobado' ? new Date().toISOString() : undefined)
     };
 
     const sql = getDb();
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
       INSERT INTO marketing_tasks (
         id, code, title, hotel_target, category, stage, priority,
         requested_by, assigned_to, due_date, description, asset_url, checklist,
-        comments, format, hotel_targets, assigned_email, created_at
+        comments, format, hotel_targets, assigned_email, created_at, completed_at
       ) VALUES (
         ${task.id}, ${task.code}, ${task.title}, ${task.hotelTarget},
         ${task.category}, ${task.stage}, ${task.priority},
@@ -103,7 +104,8 @@ export async function POST(request: Request) {
         ${task.format || null},
         ${JSON.stringify(task.hotelTargets || [])}::jsonb,
         ${task.assignedEmail || null},
-        ${task.createdAt}
+        ${task.createdAt},
+        ${task.completedAt || null}
       )
       ON CONFLICT (id) DO UPDATE SET
         title = EXCLUDED.title,
@@ -121,6 +123,7 @@ export async function POST(request: Request) {
         format = EXCLUDED.format,
         hotel_targets = EXCLUDED.hotel_targets,
         assigned_email = EXCLUDED.assigned_email,
+        completed_at = EXCLUDED.completed_at,
         updated_at = CURRENT_TIMESTAMP;
     `;
 

@@ -892,18 +892,25 @@ export default function Home() {
   };
 
   const handleUpdateMarketingTask = async (updatedTask: MarketingTask) => {
-    const nextList = marketingTasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
+    const normalizedTask: MarketingTask =
+      updatedTask.stage === 'aprobado'
+        ? { ...updatedTask, completedAt: updatedTask.completedAt || new Date().toISOString() }
+        : { ...updatedTask, completedAt: undefined };
+    const nextList = marketingTasks.map((t) => (t.id === normalizedTask.id ? normalizedTask : t));
     setMarketingTasks(nextList);
     try {
       localStorage.setItem('tims_mkt_tasks', JSON.stringify(nextList));
     } catch {}
-    showToast(`Requerimiento ${updatedTask.code} actualizado en base de datos`);
+    showToast(`Requerimiento ${normalizedTask.code} actualizado en base de datos`);
 
     try {
-      await fetch(`/api/marketing-tasks/${updatedTask.id}`, {
+      await fetch(`/api/marketing-tasks/${normalizedTask.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedTask)
+        body: JSON.stringify({
+          ...normalizedTask,
+          completedAt: normalizedTask.completedAt ?? null
+        })
       });
     } catch (err) {
       console.error('Error updating task in DB:', err);
@@ -928,18 +935,25 @@ export default function Home() {
   };
 
   const handleUpdateMarketingTaskStage = async (id: string, stage: MarketingTaskStage) => {
-    const nextList = marketingTasks.map((t) => (t.id === id ? { ...t, stage } : t));
+    const completedAt = stage === 'aprobado' ? new Date().toISOString() : undefined;
+    const nextList = marketingTasks.map((t) =>
+      t.id === id ? { ...t, stage, completedAt } : t
+    );
     setMarketingTasks(nextList);
     try {
       localStorage.setItem('tims_mkt_tasks', JSON.stringify(nextList));
     } catch {}
-    showToast('Fase actualizada y sincronizada en Postgres');
+    showToast(
+      stage === 'aprobado'
+        ? 'Requerimiento completado y guardado en Historial'
+        : 'Fase actualizada y sincronizada en Postgres'
+    );
 
     try {
       await fetch(`/api/marketing-tasks/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stage })
+        body: JSON.stringify({ stage, completedAt: completedAt ?? null })
       });
     } catch (err) {
       console.error('Error updating task stage in DB:', err);

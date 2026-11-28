@@ -470,6 +470,7 @@ export interface MarketingTask {
   checklist?: TaskChecklistItem[];
   comments?: TaskComment[];
   createdAt: string;
+  completedAt?: string;
 }
 
 // -------------------------------------------------------------

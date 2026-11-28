@@ -90,10 +90,10 @@ export function MarketingSection({
   onUpdateMarketingTaskStage,
   onAddNotification
 }: MarketingSectionProps) {
-  const [subView, setSubView] = useState<'tablero' | 'campanas' | 'calendario' | 'briefs'>(() =>
+  const [subView, setSubView] = useState<'tablero' | 'campanas' | 'calendario' | 'briefs' | 'historial'>(() =>
     readPersistedNavValue(
       'tims_marketing_subview',
-      ['tablero', 'campanas', 'calendario', 'briefs'] as const,
+      ['tablero', 'campanas', 'calendario', 'briefs', 'historial'] as const,
       'tablero',
       1,
       'marketing'
@@ -348,6 +348,13 @@ export function MarketingSection({
     if (selectedCategoryFilter !== 'all' && t.category !== selectedCategoryFilter) return false;
     return true;
   });
+
+  const activeBoardTasks = filteredTasks.filter((t) => t.stage !== 'aprobado');
+  const completedHistoryTasks = filteredTasks
+    .filter((t) => t.stage === 'aprobado')
+    .sort((a, b) => (b.completedAt || b.dueDate || '').localeCompare(a.completedAt || a.dueDate || ''));
+  const totalActiveCount = marketingTasks.filter((t) => t.stage !== 'aprobado').length;
+  const totalHistoryCount = marketingTasks.filter((t) => t.stage === 'aprobado').length;
 
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -830,7 +837,7 @@ export function MarketingSection({
                   : 'text-white/80 hover:text-white hover:bg-white/10'
               }`}
             >
-              📋 Requerimientos ({marketingTasks.length})
+              📋 Requerimientos ({totalActiveCount})
             </button>
             <button
               onClick={() => setSubView('campanas')}
@@ -861,6 +868,16 @@ export function MarketingSection({
               }`}
             >
               Checklist Campañas ({campaigns.length})
+            </button>
+            <button
+              onClick={() => setSubView('historial')}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                subView === 'historial'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-white/80 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              🗂️ Historial ({totalHistoryCount})
             </button>
           </div>
         </div>
@@ -911,6 +928,12 @@ export function MarketingSection({
                 Cada campaña creada en Campañas & Pauta genera su checklist automáticamente
               </span>
             )}
+
+            {subView === 'historial' && (
+              <span className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl font-semibold">
+                ✓ Archivo automático de requerimientos completados
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -928,7 +951,7 @@ export function MarketingSection({
               </span>
             </div>
             <div className="text-[11px] text-stone-500 font-mono">
-              Mostrando {filteredTasks.length} de {marketingTasks.length} requerimientos
+              Mostrando {activeBoardTasks.length} requerimientos activos ({completedHistoryTasks.length} en Historial)
             </div>
           </div>
 
@@ -940,7 +963,7 @@ export function MarketingSection({
             }
           >
             {MARKETING_STAGES.map((col) => {
-              const stageTasks = filteredTasks.filter((t) => t.stage === col.id);
+              const stageTasks = col.id === 'aprobado' ? [] : activeBoardTasks.filter((t) => t.stage === col.id);
               const isOver = dragOverStage === col.id;
 
               return (
@@ -987,7 +1010,21 @@ export function MarketingSection({
 
                   {/* Tasks in stage */}
                   <div className="space-y-2 flex-1">
-                    {stageTasks.length === 0 ? (
+                    {col.id === 'aprobado' ? (
+                      <div className="h-44 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/60 flex flex-col items-center justify-center text-center p-4 gap-2.5">
+                        <span className="text-2xl">🗂️</span>
+                        <p className="text-xs font-semibold text-emerald-950 leading-snug">
+                          Suelta aquí o avanza una tarjeta para marcarla como <strong>Listo / Publicado</strong> y enviarla automáticamente al Historial.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setSubView('historial')}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
+                        >
+                          Ver Historial ({completedHistoryTasks.length}) →
+                        </button>
+                      </div>
+                    ) : stageTasks.length === 0 ? (
                       <div className="h-32 rounded-xl border border-dashed border-stone-300 flex items-center justify-center text-center p-3 text-stone-400 text-xs">
                         Sin requerimientos en esta fase. Arrastra aquí para mover.
                       </div>
@@ -1357,6 +1394,153 @@ export function MarketingSection({
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUB-VIEW: HISTORIAL DE REQUERIMIENTOS COMPLETADOS */}
+      {subView === 'historial' && (
+        <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-xs">
+          <div className="px-5 py-4 border-b border-stone-200 bg-stone-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="font-editorial text-xl font-bold text-stone-900 flex items-center gap-2">
+                <span>🗂️</span> Historial de Requerimientos Completados
+              </h3>
+              <p className="text-xs text-stone-500">
+                Cada requerimiento movido a <strong>Listo / Publicado</strong> se archiva aquí automáticamente con su fecha de entrega.
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-mono font-bold self-start sm:self-auto">
+              {completedHistoryTasks.length} completado{completedHistoryTasks.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
+          {completedHistoryTasks.length === 0 ? (
+            <div className="p-10 text-center space-y-2">
+              <div className="text-3xl">✨</div>
+              <p className="text-sm font-bold text-stone-800">Aún no hay requerimientos en el historial</p>
+              <p className="text-xs text-stone-500">
+                Cuando muevas una tarjeta a <strong>Listo / Publicado</strong> en el tablero, aparecerá aquí automáticamente.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-stone-50 border-b border-stone-200 text-stone-500 font-bold uppercase text-[10px] tracking-wider">
+                    <th className="py-3 px-4">Código</th>
+                    <th className="py-3 px-4">Requerimiento</th>
+                    <th className="py-3 px-4">Hotel / Lugar</th>
+                    <th className="py-3 px-4">Solicitó / Responsable</th>
+                    <th className="py-3 px-4">Fecha Completado</th>
+                    <th className="py-3 px-4">Entregable</th>
+                    <th className="py-3 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {completedHistoryTasks.map((task) => {
+                    const cat = MARKETING_CATEGORIES.find((c) => c.id === task.category);
+                    const hotelList =
+                      task.hotelTargets && task.hotelTargets.length > 0 ? task.hotelTargets : [task.hotelTarget];
+                    const completedDateStr = task.completedAt
+                      ? task.completedAt.slice(0, 10)
+                      : task.dueDate;
+                    return (
+                      <tr
+                        key={task.id}
+                        onClick={() => setViewingTask(task)}
+                        className="hover:bg-emerald-50/40 cursor-pointer transition-colors"
+                      >
+                        <td className="py-3 px-4 font-mono font-bold text-stone-500">{task.code}</td>
+                        <td className="py-3 px-4">
+                          <div className="font-bold text-stone-900 text-[13px]">{task.title}</div>
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            {cat && (
+                              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${cat.badge}`}>
+                                {cat.icon} {cat.label}
+                              </span>
+                            )}
+                            {task.format && (
+                              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200">
+                                {task.format}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-stone-700 font-semibold text-[11px]">
+                          {hotelList.join(', ')}
+                        </td>
+                        <td className="py-3 px-4 text-[11px] text-stone-600">
+                          <div>De: <strong className="text-stone-800">{task.requestedBy}</strong></div>
+                          <div>Para: <strong className="text-stone-800">{task.assignedTo}</strong></div>
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200 font-mono font-bold text-[11px]">
+                            ✓ {formatDate(completedDateStr)}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          {task.assetUrl ? (
+                            <a
+                              href={safeExternalUrl(task.assetUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[11px] font-semibold text-purple-700 hover:underline"
+                            >
+                              🔗 Ver archivo ↗
+                            </a>
+                          ) : (
+                            <span className="text-[11px] text-stone-400">—</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setViewingTask(task);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-stone-100 text-stone-800 border border-stone-200 text-xs font-semibold hover:bg-stone-200 cursor-pointer"
+                              title="Ver detalle"
+                            >
+                              👁️ Ver
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onUpdateMarketingTaskStage(task.id, 'revision');
+                              }}
+                              className="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-semibold hover:bg-indigo-100 cursor-pointer"
+                              title="Regresar al tablero (Revisión)"
+                            >
+                              ↩️ Reabrir
+                            </button>
+                            {isCurrentUserAdmin && onDeleteMarketingTask && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (window.confirm(`¿Eliminar el requerimiento "${task.title}" del historial?`)) {
+                                    onDeleteMarketingTask(task.id);
+                                  }
+                                }}
+                                className="px-2 py-1 rounded-lg bg-stone-100 hover:bg-rose-100 text-stone-600 hover:text-rose-800 border border-stone-200 text-xs cursor-pointer"
+                                title="Eliminar"
+                              >
+                                🗑️
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
