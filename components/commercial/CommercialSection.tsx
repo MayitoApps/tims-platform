@@ -1591,8 +1591,6 @@ export function CommercialSection({
 
                   <div className="space-y-2.5 overflow-y-auto flex-1 pr-0.5">
                     {columnDeals.map((deal) => {
-                      const catInfo = getDealCategoryLabel(deal.category);
-                      const stageIdx = STAGES.findIndex((s) => s.id === deal.stage);
                       const isBeingDragged = draggedDealId === deal.id;
 
                       return (
@@ -1608,184 +1606,20 @@ export function CommercialSection({
                             setDraggedDealId(null);
                             setDragOverStage(null);
                           }}
-                          className={`bg-white border rounded-xl p-2.5 shadow-2xs hover:shadow-md transition-all space-y-1.5 cursor-pointer ${isBeingDragged
+                          className={`bg-white border rounded-xl px-3 py-2.5 shadow-2xs hover:shadow-md transition-all space-y-1 cursor-pointer ${isBeingDragged
                               ? 'opacity-35 border-dashed border-emerald-500 scale-98 cursor-grabbing'
                               : 'border-stone-200 hover:border-emerald-400 hover:ring-1 hover:ring-emerald-300/40'
                             }`}
+                          title="Haz clic para ver toda la información del evento"
                         >
-                          {/* Fila 1: Código + Hotel (Sin conteo de dinero en tarjeta) */}
-                          <div className="flex items-center justify-between gap-1">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="text-[9px] font-mono font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200/60 shrink-0">
-                                {deal.code}
-                              </span>
-                              <span className="text-[10px] font-bold text-stone-700 truncate" title={deal.hotelName}>
-                                🏨 {deal.hotelName.replace('Hotel Boutique ', '').replace('Hacienda ', '')}
-                              </span>
-                            </div>
+                          <h4 className="font-bold text-xs text-stone-900 truncate" title={deal.companyOrAgency}>
+                            {deal.companyOrAgency}
+                          </h4>
+                          <div className="text-[11px] font-semibold text-emerald-800 truncate" title={deal.hotelName}>
+                            🏨 {deal.hotelName.replace('Hotel Boutique ', '').replace('Hacienda ', '')}
                           </div>
-
-                          {/* Fila 2: Empresa y Cliente */}
-                          <div className="min-w-0 leading-tight">
-                            <h4 className="font-semibold text-xs text-stone-900 truncate" title={deal.companyOrAgency}>
-                              {deal.companyOrAgency}
-                            </h4>
-                            <div className="text-[10px] text-stone-500 truncate">
-                              {deal.clientName}
-                            </div>
-                          </div>
-
-                          {/* Fila 3: Fechas y Métricas clave (RN, Categoría) */}
-                          <div className="flex items-center justify-between gap-1 text-[10px] text-stone-600 bg-stone-50/80 px-2 py-1 rounded-md border border-stone-100">
-                            <span className="font-mono text-[9px] text-stone-600 truncate">
-                              📅 {formatDate(deal.checkInDate)} → {formatDate(deal.checkOutDate)}
-                            </span>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {deal.roomNights > 0 && (
-                                <span className="font-bold text-[9px] text-amber-800 bg-amber-50 px-1 py-0.2 rounded border border-amber-200/60">
-                                  {deal.roomNights} RN
-                                </span>
-                              )}
-                              <span className={`text-[8px] font-bold px-1.5 py-0.2 rounded border ${catInfo.badge}`}>
-                                {catInfo.label}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Fila Requerimientos (Palomeables 1 por 1) */}
-                          {deal.requirements && deal.requirements.length > 0 && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className="bg-stone-50 rounded-lg p-2 border border-stone-200/90 space-y-1.5"
-                            >
-                              <div className="flex items-center justify-between text-[10px]">
-                                <span className="font-bold text-stone-700 flex items-center gap-1">
-                                  <span>☑️</span> Requerimientos:
-                                </span>
-                                <span
-                                  className={`px-1.5 py-0.2 rounded font-mono text-[9px] font-bold ${deal.requirements.every((r) => r.completed)
-                                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                      : 'bg-amber-100 text-amber-800 border border-amber-300'
-                                    }`}
-                                >
-                                  {deal.requirements.filter((r) => r.completed).length}/{deal.requirements.length} (
-                                  {calculateProgressPercent(
-                                    deal.requirements.filter((r) => r.completed).length,
-                                    deal.requirements.length
-                                  ).rounded}
-                                  %)
-                                </span>
-                              </div>
-
-                              {/* Barra de progreso */}
-                              <div className="h-1.5 w-full bg-stone-200 rounded-full overflow-hidden">
-                                <div
-                                  className={`h-full transition-all duration-300 ${deal.requirements.every((r) => r.completed) ? 'bg-emerald-600' : 'bg-emerald-500'
-                                    }`}
-                                  style={{
-                                    width: `${Math.round(
-                                      (deal.requirements.filter((r) => r.completed).length / deal.requirements.length) * 100
-                                    )}%`
-                                  }}
-                                />
-                              </div>
-
-                              {/* Lista de requerimientos interactiva */}
-                              <div className="space-y-1 pt-0.5 max-h-28 overflow-y-auto pr-0.5">
-                                {deal.requirements.map((req) => (
-                                  <label
-                                    key={req.id}
-                                    className="flex items-start gap-1.5 text-[10px] cursor-pointer hover:bg-white p-1 rounded transition-colors group select-none"
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={req.completed}
-                                      onChange={() => handleToggleDealRequirement(deal, req.id)}
-                                      className="mt-0.5 h-3.5 w-3.5 accent-emerald-600 rounded cursor-pointer shrink-0"
-                                    />
-                                    <span
-                                      className={`leading-tight flex-1 text-left ${req.completed
-                                          ? 'line-through text-stone-400 font-normal'
-                                          : 'text-stone-800 font-medium'
-                                        }`}
-                                    >
-                                      {req.text}
-                                    </span>
-                                  </label>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Fila 4: Estado de Pago + Acciones Rápidas */}
-                          <div className="flex items-center justify-between pt-1 border-t border-stone-100 text-[10px]">
-                            {/* Estado de pago pill & Botón rápido PDF */}
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${deal.paymentStatus === 'liquidado'
-                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                    : deal.paymentStatus === 'anticipo_pagado'
-                                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                                      : 'bg-rose-100 text-rose-800 border border-rose-200'
-                                  }`}
-                              >
-                                {deal.paymentStatus === 'liquidado'
-                                  ? '● Liquidado'
-                                  : deal.paymentStatus === 'anticipo_pagado'
-                                    ? '● Anticipo'
-                                    : '○ Sin pago'}
-                              </span>
-
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setQuotationDeal(deal);
-                                }}
-                                className="px-1.5 py-0.2 rounded bg-stone-100 hover:bg-emerald-50 text-stone-600 hover:text-emerald-800 border border-stone-200 hover:border-emerald-300 font-bold text-[9px] flex items-center gap-0.5 cursor-pointer"
-                                title="Orden de Servicio / PDF"
-                              >
-                                <span>📄 Orden de Servicio</span>
-                              </button>
-                            </div>
-
-                            {/* Acciones y cambio de etapa */}
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openEditModal(deal);
-                                }}
-                                title="Editar"
-                                className="px-1 py-0.5 rounded text-stone-500 hover:text-stone-800 hover:bg-stone-100 text-[10px]"
-                              >
-                                ✏️
-                              </button>
-
-                              {stageIdx > 0 && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    moveStage(deal, 'prev');
-                                  }}
-                                  title="Etapa anterior"
-                                  className="w-4 h-4 flex items-center justify-center rounded border border-stone-300 text-stone-600 hover:bg-stone-100 text-[9px] font-bold"
-                                >
-                                  ◀
-                                </button>
-                              )}
-                              {stageIdx < STAGES.length - 1 && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    moveStage(deal, 'next');
-                                  }}
-                                  title="Siguiente etapa"
-                                  className="w-4 h-4 flex items-center justify-center rounded bg-emerald-700 text-white hover:bg-emerald-800 text-[9px] font-bold"
-                                >
-                                  ▶
-                                </button>
-                              )}
-                            </div>
+                          <div className="text-[11px] text-stone-500 truncate" title={deal.assignedRep}>
+                            👤 {deal.assignedRep}
                           </div>
                         </div>
                       );
