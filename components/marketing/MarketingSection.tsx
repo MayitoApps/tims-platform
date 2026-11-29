@@ -555,6 +555,7 @@ export function MarketingSection({
     }
 
     if (
+      isCurrentUserAdmin &&
       onAddNotification &&
       viewingTask.assignedTo &&
       viewingTask.assignedTo !== 'Por asignar' &&

@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { HotelDeal } from '@/lib/types';
-import { HOTEL_PROPERTIES, HOTEL_SPACES, HOTEL_ROOM_TYPES } from '@/lib/initial-data';
+import { HOTEL_PROPERTIES, HOTEL_SPACES } from '@/lib/initial-data';
+import { getLocalDateStr, formatDate } from '@/lib/utils';
 
 interface AvailabilityCheckerModalProps {
   deals: HotelDeal[];
@@ -10,76 +11,128 @@ interface AvailabilityCheckerModalProps {
   onBookAvailable: (hotel: string, checkIn: string, checkOut: string, selectedSpaces: string[]) => void;
 }
 
+const DAY_START_MIN = 8 * 60; // 08:00
+const DAY_END_MIN = 23 * 60;  // 23:00
+
+function toMinutes(timeStr: string | undefined, fallback: number): number {
+  if (!timeStr) return fallback;
+  const [h, m] = timeStr.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return fallback;
+  return h * 60 + m;
+}
+
+function toHHMM(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function computeFreeTimeSlots(hourlyDeals: HotelDeal[]): string[] {
+  const intervals = hourlyDeals
+    .map((d) => ({
+      start: Math.max(DAY_START_MIN, toMinutes(d.eventStartTime, 10 * 60)),
+      end: Math.min(DAY_END_MIN, toMinutes(d.eventEndTime, 16 * 60))
+    }))
+    .filter((iv) => iv.end > iv.start)
+    .sort((a, b) => a.start - b.start);
+
+  const free: string[] = [];
+  let cursor = DAY_START_MIN;
+
+  for (const iv of intervals) {
+    if (iv.start > cursor) {
+      free.push(`${toHHMM(cursor)} – ${toHHMM(iv.start)} hrs`);
+    }
+    if (iv.end > cursor) {
+      cursor = iv.end;
+    }
+  }
+
+  if (cursor < DAY_END_MIN) {
+    free.push(`${toHHMM(cursor)} – ${toHHMM(DAY_END_MIN)} hrs`);
+  }
+
+  return free;
+}
+
 export function AvailabilityCheckerModal({
   deals,
   onClose,
   onBookAvailable
 }: AvailabilityCheckerModalProps) {
-  const today = new Date().toISOString().split('T')[0];
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  const today = getLocalDateStr();
 
   const [selectedHotel, setSelectedHotel] = useState(HOTEL_PROPERTIES[0]);
-  const [checkIn, setCheckIn] = useState(today);
-  const [checkOut, setCheckOut] = useState(tomorrow);
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [activeQuery, setActiveQuery] = useState<{ hotel: string; date: string } | null>({
+    hotel: HOTEL_PROPERTIES[0],
+    date: today
+  });
   const [checkedSpaces, setCheckedSpaces] = useState<string[]>([]);
 
-  const hotelSpaces = HOTEL_SPACES[selectedHotel] || [];
-  const hotelRooms = HOTEL_ROOM_TYPES[selectedHotel] || [];
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCheckedSpaces([]);
+    setActiveQuery({ hotel: selectedHotel, date: selectedDate });
+  };
 
-  // Check overlap for each space
+  const queryHotel = activeQuery?.hotel || selectedHotel;
+  const queryDate = activeQuery?.date || selectedDate;
+  const hotelSpaces = HOTEL_SPACES[queryHotel] || [];
+
   const spacesStatus = hotelSpaces.map((space) => {
-    // Find if any active deal occupies this space in this hotel between checkIn and checkOut
-    const conflictingDeal = deals.find((d) => {
-      if (d.hotelName !== selectedHotel) return false;
-      if (d.stage === 'perdido') return false;
-      const isDateOverlap = checkIn <= d.checkOutDate && checkOut >= d.checkInDate;
-      if (!isDateOverlap) return false;
-
-      const spaces = d.selectedSpaces || [];
-      return spaces.includes(space.name);
+    const dayDeals = deals.filter((d) => {
+      if (d.hotelName !== queryHotel || d.stage === 'perdido') return false;
+      if (!(d.selectedSpaces || []).includes(space.name)) return false;
+      return d.checkInDate <= queryDate && queryDate <= d.checkOutDate;
     });
 
+    const hasFullDayBlock = dayDeals.some((d) => !d.isHourlyEvent);
+
+    if (dayDeals.length === 0) {
+      return {
+        space,
+        status: 'free' as const,
+        freeSlots: ['Todo el día (08:00 – 23:00 hrs)'],
+        dayDeals
+      };
+    }
+
+    if (hasFullDayBlock) {
+      return {
+        space,
+        status: 'occupied' as const,
+        freeSlots: [] as string[],
+        dayDeals
+      };
+    }
+
+    const freeSlots = computeFreeTimeSlots(dayDeals);
     return {
       space,
-      isAvailable: !conflictingDeal,
-      conflictingDeal
+      status: freeSlots.length > 0 ? ('partial' as const) : ('occupied' as const),
+      freeSlots,
+      dayDeals
     };
   });
 
-  // Calculate room occupancy summary during those dates
-  const overlappingDeals = deals.filter((d) => {
-    if (d.hotelName !== selectedHotel) return false;
-    if (d.stage === 'perdido') return false;
-    return checkIn <= d.checkOutDate && checkOut >= d.checkInDate;
-  });
-
-  const bookedRoomsCount: Record<string, number> = {};
-  overlappingDeals.forEach((d) => {
-    (d.requestedRooms || []).forEach((r) => {
-      bookedRoomsCount[r.roomTypeName] = (bookedRoomsCount[r.roomTypeName] || 0) + r.count;
-    });
-  });
-
-  const availableCount = spacesStatus.filter((s) => s.isAvailable).length;
-  const occupiedCount = spacesStatus.filter((s) => !s.isAvailable).length;
+  const availableSpaces = spacesStatus.filter((s) => s.status !== 'occupied');
+  const occupiedSpaces = spacesStatus.filter((s) => s.status === 'occupied');
 
   const toggleCheckSpace = (spaceName: string) => {
-    if (checkedSpaces.includes(spaceName)) {
-      setCheckedSpaces(checkedSpaces.filter((s) => s !== spaceName));
-    } else {
-      setCheckedSpaces([...checkedSpaces, spaceName]);
-    }
+    setCheckedSpaces((prev) =>
+      prev.includes(spaceName) ? prev.filter((s) => s !== spaceName) : [...prev, spaceName]
+    );
   };
 
   const handleProceedBooking = () => {
-    onBookAvailable(selectedHotel, checkIn, checkOut, checkedSpaces);
+    onBookAvailable(queryHotel, queryDate, queryDate, checkedSpaces);
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl overflow-hidden border border-stone-200">
-        
         {/* Header */}
         <div className="bg-linear-to-r from-emerald-900 via-teal-800 to-stone-900 text-white px-6 py-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -88,14 +141,15 @@ export function AvailabilityCheckerModal({
             </span>
             <div>
               <h3 className="font-editorial text-lg sm:text-xl font-bold tracking-tight">
-                Disponibilidad
+                Consultar Disponibilidad
               </h3>
               <p className="text-emerald-200 text-xs mt-0.5">
-                Salones y ocupación por hotel y fecha.
+                Elige el hotel y la fecha para ver los espacios y horarios libres.
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-sm transition-all cursor-pointer"
           >
@@ -103,19 +157,16 @@ export function AvailabilityCheckerModal({
           </button>
         </div>
 
-        {/* Filters Form */}
-        <div className="p-6 bg-stone-50 border-b border-stone-200 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
+        {/* Simple Search Form: Hotel + Fecha + Buscar */}
+        <form onSubmit={handleSearch} className="p-6 bg-stone-50 border-b border-stone-200 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div className="sm:col-span-5">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-700 mb-1">
-                Hotel Propiedad
+                Hotel
               </label>
               <select
                 value={selectedHotel}
-                onChange={(e) => {
-                  setSelectedHotel(e.target.value);
-                  setCheckedSpaces([]);
-                }}
+                onChange={(e) => setSelectedHotel(e.target.value)}
                 className="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs font-semibold text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
               >
                 {HOTEL_PROPERTIES.map((h) => (
@@ -126,186 +177,165 @@ export function AvailabilityCheckerModal({
               </select>
             </div>
 
-            <div>
+            <div className="sm:col-span-4">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-700 mb-1">
-                Fecha Llegada (Check-in)
+                Fecha
               </label>
               <input
                 type="date"
-                value={checkIn}
-                onChange={(e) => setCheckIn(e.target.value)}
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
                 className="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs font-semibold text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
               />
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-700 mb-1">
-                Fecha Salida (Check-out)
-              </label>
-              <input
-                type="date"
-                value={checkOut}
-                min={checkIn}
-                onChange={(e) => setCheckOut(e.target.value)}
-                className="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs font-semibold text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
-              />
+            <div className="sm:col-span-3">
+              <button
+                type="submit"
+                className="w-full px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+              >
+                🔍 Buscar
+              </button>
             </div>
           </div>
 
-          {/* Quick Metrics Bar */}
-          <div className="flex items-center gap-4 text-xs font-semibold pt-1">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              {availableCount} Salones Disponibles
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
-              <span className="w-2 h-2 rounded-full bg-rose-500" />
-              {occupiedCount} Salones Ocupados / Bloqueados
-            </span>
-          </div>
-        </div>
-
-        {/* Results Body */}
-        <div className="p-6 space-y-6 max-h-[60vh] overflow-y-auto">
-          {/* Spaces Grid */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-stone-800">
-                Estado de Salones y Jardines ({hotelSpaces.length} en total)
-              </h4>
-              <span className="text-[11px] text-stone-500">
-                Selecciona los salones libres para cotizar de inmediato
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold pt-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                {availableSpaces.length} con horario libre
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
+                <span className="w-2 h-2 rounded-full bg-rose-500" />
+                {occupiedSpaces.length} ocupados todo el día
               </span>
             </div>
+            <span className="text-[11px] text-stone-500 font-mono">
+              {queryHotel} · {formatDate(queryDate)}
+            </span>
+          </div>
+        </form>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {spacesStatus.map(({ space, isAvailable, conflictingDeal }) => {
-                const isChecked = checkedSpaces.includes(space.name);
-
-                return (
-                  <div
-                    key={space.id}
-                    onClick={() => isAvailable && toggleCheckSpace(space.name)}
-                    className={`p-3.5 rounded-xl border transition-all text-xs ${
-                      isAvailable
-                        ? isChecked
-                          ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-400 cursor-pointer'
-                          : 'bg-white border-stone-200 hover:border-emerald-300 hover:bg-stone-50/80 cursor-pointer'
-                        : 'bg-rose-50/60 border-rose-200 opacity-90 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-bold text-stone-900 flex items-center gap-2">
-                        {isAvailable ? (
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => {}}
-                            className="rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                          />
-                        ) : (
-                          <span className="text-rose-600 font-bold">✕</span>
-                        )}
-                        <span>{space.name}</span>
-                      </div>
-
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          isAvailable
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                            : 'bg-rose-200 text-rose-900 border border-rose-300'
-                        }`}
-                      >
-                        {isAvailable ? 'DISPONIBLE' : 'BLOQUEADO'}
-                      </span>
-                    </div>
-
-                    <p className="text-stone-500 text-[11px] mt-1 ml-5">
-                      {space.description}
-                    </p>
-
-                    {!isAvailable && conflictingDeal && (
-                      <div className="mt-2 ml-5 p-2 rounded-lg bg-rose-100/70 border border-rose-200 text-[10px] text-rose-900">
-                        <span className="font-bold">Ocupado por:</span> {conflictingDeal.companyOrAgency} ({conflictingDeal.code})
-                        <div className="text-rose-700 font-mono mt-0.5">
-                          {conflictingDeal.checkInDate} al {conflictingDeal.checkOutDate}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+        {/* Results */}
+        <div className="p-6 space-y-3 max-h-[60vh] overflow-y-auto">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-stone-800">
+              Espacios y Horarios Libres ({hotelSpaces.length} en total)
+            </h4>
+            <span className="text-[11px] text-stone-500">
+              Horario operativo: 08:00 – 23:00 hrs
+            </span>
           </div>
 
-          {/* Rooms Occupancy Status */}
-          {hotelRooms.length > 0 && (
-            <div className="space-y-3 pt-2 border-t border-stone-200">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-stone-800">
-                Ocupación de Habitaciones en estas fechas
-              </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {spacesStatus.map(({ space, status, freeSlots, dayDeals }) => {
+              const isSelectable = status !== 'occupied';
+              const isChecked = checkedSpaces.includes(space.name);
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {hotelRooms.map((room) => {
-                  const booked = bookedRoomsCount[room.name] || 0;
-                  return (
-                    <div
-                      key={room.id}
-                      className="p-3 bg-white border border-stone-200 rounded-xl flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="font-bold text-xs text-stone-900">{room.name}</div>
-                        <div className="text-[10px] text-stone-500">{room.capacity}</div>
-                      </div>
-                      <div className="text-right">
-                        <span
-                          className={`text-xs font-extrabold px-2 py-0.5 rounded ${
-                            booked > 0
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {booked > 0 ? `${booked} reservadas` : 'Libre'}
-                        </span>
-                      </div>
+              return (
+                <div
+                  key={space.id}
+                  onClick={() => isSelectable && toggleCheckSpace(space.name)}
+                  className={`p-3.5 rounded-xl border transition-all text-xs space-y-2 ${
+                    isSelectable
+                      ? isChecked
+                        ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-400 cursor-pointer'
+                        : 'bg-white border-stone-200 hover:border-emerald-300 hover:bg-stone-50/80 cursor-pointer'
+                      : 'bg-rose-50/60 border-rose-200 opacity-90 cursor-not-allowed'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-bold text-stone-900 flex items-center gap-2">
+                      {isSelectable ? (
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => {}}
+                          className="rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        />
+                      ) : (
+                        <span className="text-rose-600 font-bold">✕</span>
+                      )}
+                      <span>{space.name}</span>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                        status === 'free'
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : status === 'partial'
+                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                            : 'bg-rose-200 text-rose-900 border border-rose-300'
+                      }`}
+                    >
+                      {status === 'free'
+                        ? 'LIBRE'
+                        : status === 'partial'
+                          ? 'HORARIOS LIBRES'
+                          : 'OCUPADO'}
+                    </span>
+                  </div>
+
+                  <p className="text-stone-500 text-[11px] ml-5">{space.description}</p>
+
+                  {freeSlots.length > 0 && (
+                    <div className="ml-5 flex flex-wrap gap-1.5">
+                      {freeSlots.map((slot, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-900 border border-emerald-200 font-mono text-[10px] font-bold"
+                        >
+                          🕒 {slot}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {dayDeals.length > 0 && (
+                    <div className="ml-5 p-2 rounded-lg bg-stone-100/80 border border-stone-200 text-[10px] text-stone-700 space-y-0.5">
+                      <div className="font-bold text-stone-800">Reservas en esta fecha:</div>
+                      {dayDeals.map((d) => (
+                        <div key={d.id} className="font-mono text-[10px] text-rose-800">
+                          • {d.companyOrAgency} (
+                          {d.isHourlyEvent
+                            ? `${d.eventStartTime || '10:00'}–${d.eventEndTime || '16:00'} hrs`
+                            : `${d.checkInDate} al ${d.checkOutDate}`}
+                          )
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Footer Actions */}
         <div className="p-4 bg-stone-100 border-t border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-stone-600">
-            {checkedSpaces.length > 0 ? (
-              <span>
-                <strong className="text-emerald-700">{checkedSpaces.length} espacio(s)</strong> seleccionados para cotizar.
-              </span>
-            ) : (
-              <span>Selecciona uno o más espacios disponibles para abrir el formulario.</span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 self-end sm:self-auto">
+          <span className="text-xs text-stone-600">
+            {checkedSpaces.length > 0
+              ? `${checkedSpaces.length} espacio(s) seleccionado(s) para cotizar.`
+              : 'Selecciona los espacios libres si deseas crear un evento.'}
+          </span>
+          <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 text-xs font-bold transition-all cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 text-xs font-bold cursor-pointer"
             >
               Cerrar
             </button>
             <button
+              type="button"
               onClick={handleProceedBooking}
-              className="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold shadow-md transition-all cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs cursor-pointer"
             >
-              + Crear Cotización con estos Espacios
+              + Crear Evento con esta Fecha
             </button>
           </div>
         </div>
-
       </div>
     </div>
   );
 }
-

@@ -347,6 +347,7 @@ export function CommercialSection({
     setDealCommentText('');
 
     if (
+      isCurrentUserAdmin &&
       onAddNotification &&
       (viewingDeal.assignedEmail || viewingDeal.assignedRep) &&
       !matchesUserIdentity(currentUser, viewingDeal.assignedEmail, viewingDeal.assignedRep)
@@ -601,8 +602,9 @@ export function CommercialSection({
     }
     setTaskCommentText('');
 
-    // Notificación personal dirigida al responsable de la tarea (solo si comenta un tercero)
+    // Notificación personal dirigida al responsable de la tarea (solo cuando comenta un administrador)
     if (
+      isCurrentUserAdmin &&
       onAddNotification &&
       (viewingTask.assignedEmail || viewingTask.assignedTo) &&
       !matchesUserIdentity(currentUser, viewingTask.assignedEmail, viewingTask.assignedTo)

@@ -548,22 +548,19 @@ export default function Home() {
       handleAddNotification(notif);
     };
 
-    // 1. Eventos propios próximos (<= 7 días)
+    // 1. Falta 1 día para que se realice un evento propio
     visibleDeals.forEach((deal) => {
       if (deal.stage === 'perdido' || !deal.checkInDate) return;
       if (!matchesUserIdentity(currentUser, deal.assignedEmail, deal.assignedRep)) return;
 
       const checkInMs = new Date(`${deal.checkInDate}T00:00:00`).getTime();
       const diffDays = Math.ceil((checkInMs - todayMs) / (1000 * 3600 * 24));
-      if (diffDays < 0 || diffDays > 7) return;
-
-      const daysLabel = diffDays === 0 ? '¡HOY!' : diffDays === 1 ? '¡Mañana!' : `en ${diffDays} días (${deal.checkInDate})`;
-      const paymentNote = deal.paymentStatus !== 'liquidado' ? ' Tiene saldo pendiente.' : '';
+      if (diffDays !== 1) return;
 
       emitOnce({
-        id: `upcoming-event-${deal.id}-${deal.checkInDate}`,
-        title: `⏰ Evento próximo: ${deal.companyOrAgency}`,
-        message: `Tu evento en ${deal.hotelName} inicia ${daysLabel}.${paymentNote}`,
+        id: `upcoming-event-1d-${deal.id}-${deal.checkInDate}`,
+        title: `⏰ Mañana es tu evento: ${deal.companyOrAgency}`,
+        message: `Falta 1 día para el evento en ${deal.hotelName} (${deal.checkInDate}).`,
         type: 'event_active',
         targetEmail: currentUser.email,
         targetName: currentUser.name,
@@ -575,47 +572,43 @@ export default function Home() {
       });
     });
 
-    // 2. Tareas comerciales importantes propias por vencer (<= 2 días) o vencidas
-    commercialTasks.forEach((task) => {
-      if (task.stage === 'terminada' || task.stage === 'cancelada' || !task.dueDate) return;
-      if (task.priority !== 'alta' && task.priority !== 'urgente') return;
-      if (!matchesUserIdentity(currentUser, task.assignedEmail, task.assignedTo)) return;
+    // 2. Falta 1 día para la liquidación de un evento propio
+    visibleDeals.forEach((deal) => {
+      if (deal.stage === 'perdido' || deal.paymentStatus === 'liquidado' || !deal.paymentDueDate) return;
+      if (!matchesUserIdentity(currentUser, deal.assignedEmail, deal.assignedRep)) return;
 
-      const dueMs = new Date(`${task.dueDate}T00:00:00`).getTime();
+      const dueMs = new Date(`${deal.paymentDueDate}T00:00:00`).getTime();
       const diffDays = Math.ceil((dueMs - todayMs) / (1000 * 3600 * 24));
-      if (diffDays > 2) return;
+      if (diffDays !== 1) return;
 
-      const dueLabel = diffDays < 0 ? 'vencida' : diffDays === 0 ? 'vence HOY' : `vence en ${diffDays} día(s)`;
       emitOnce({
-        id: `due-ctask-${task.id}-${task.dueDate}`,
-        title: `📌 Tarea prioritaria ${dueLabel}`,
-        message: `"${task.title}" (${task.hotelTarget}).`,
-        type: 'task_created',
+        id: `payment-due-1d-${deal.id}-${deal.paymentDueDate}`,
+        title: `💳 Mañana vence liquidación: ${deal.companyOrAgency}`,
+        message: `Falta 1 día para la fecha límite de liquidación (${deal.paymentDueDate}) en ${deal.hotelName}.`,
+        type: 'payment_alert',
         targetEmail: currentUser.email,
         targetName: currentUser.name,
         authorName: 'Sistema TIMS',
         linkSection: 'commercial',
-        targetId: task.id,
+        targetId: deal.id,
         createdAt: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
         read: false
       });
     });
 
-    // 3. Requerimientos de marketing importantes propios por vencer (<= 2 días) o vencidos
+    // 3. Falta 1 día para la fecha de entrega de un entregable de Marketing
     marketingTasks.forEach((task) => {
       if (task.stage === 'aprobado' || !task.dueDate) return;
-      if (task.priority !== 'alta' && task.priority !== 'urgente') return;
       if (!matchesUserIdentity(currentUser, task.assignedEmail, task.assignedTo)) return;
 
       const dueMs = new Date(`${task.dueDate}T00:00:00`).getTime();
       const diffDays = Math.ceil((dueMs - todayMs) / (1000 * 3600 * 24));
-      if (diffDays > 2) return;
+      if (diffDays !== 1) return;
 
-      const dueLabel = diffDays < 0 ? 'vencido' : diffDays === 0 ? 'vence HOY' : `vence en ${diffDays} día(s)`;
       emitOnce({
-        id: `due-mtask-${task.id}-${task.dueDate}`,
-        title: `🎨 Requerimiento prioritario ${dueLabel}`,
-        message: `"${task.title}" (${task.hotelTarget}).`,
+        id: `due-mtask-1d-${task.id}-${task.dueDate}`,
+        title: `🎨 Entrega de Marketing mañana`,
+        message: `Falta 1 día para entregar "${task.title}" (${task.hotelTarget}).`,
         type: 'task_created',
         targetEmail: currentUser.email,
         targetName: currentUser.name,
@@ -626,27 +619,7 @@ export default function Home() {
         read: false
       });
     });
-
-    // 4. Seguimientos de ventas programados para hoy
-    salesActivities.forEach((act) => {
-      if (!act.nextDate || act.nextDate !== todayStr) return;
-      if (!matchesUserIdentity(currentUser, act.executiveEmail, act.executiveName)) return;
-
-      emitOnce({
-        id: `followup-sales-${act.id}-${todayStr}`,
-        title: `🔄 Seguimiento programado hoy`,
-        message: `${act.clientName || 'Cliente'}${act.nextAction ? `: ${act.nextAction}` : ''}`,
-        type: 'task_created',
-        targetEmail: currentUser.email,
-        targetName: currentUser.name,
-        authorName: 'Sistema TIMS',
-        linkSection: 'sales',
-        targetId: act.id,
-        createdAt: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
-        read: false
-      });
-    });
-  }, [visibleDeals, commercialTasks, marketingTasks, salesActivities, currentUser]);
+  }, [visibleDeals, marketingTasks, currentUser]);
 
   // -----------------------------------------------------------------
   // MARKETING ACTIONS (WITH DB PERSISTENCE)

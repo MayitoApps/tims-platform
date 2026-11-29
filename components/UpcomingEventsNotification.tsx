@@ -36,13 +36,13 @@ export function UpcomingEventsNotification({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Filtrado estricto: cada usuario (incluidos administradores) solo recibe sus propias notificaciones.
+  // Filtrado estricto: cada usuario solo ve sus notificaciones NO leídas (al leerse desaparecen de la campanita).
   const visibleNotifications = notifications.filter((n) => {
-    if (!currentUser) return false;
+    if (!currentUser || n.read) return false;
     return matchesUserIdentity(currentUser, n.targetEmail, n.targetName);
   });
 
-  const unreadCount = visibleNotifications.filter((n) => !n.read).length;
+  const unreadCount = visibleNotifications.length;
 
   const todayStr = getLocalDateStr();
   const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
