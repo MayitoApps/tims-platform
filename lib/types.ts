@@ -530,6 +530,7 @@ export interface HotelRoomType {
   name: string;
   capacity: string;
   description: string;
+  totalCount: number;
 }
 
 export interface RequestedRoomType {

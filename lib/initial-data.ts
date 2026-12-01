@@ -107,34 +107,35 @@ export const HOTEL_SPACES: Record<string, HotelSpaceInfo[]> = {
 // =============================================================
 export const HOTEL_ROOM_TYPES: Record<string, HotelRoomType[]> = {
   'Orgánico Ajusco': [
-    { id: 'aj-rm-mini', name: 'Mini Suite', capacity: 'Máx. 2 personas', description: 'Refugio íntimo en el bosque, calefacción, chimenea sujeta a disponibilidad, terraza privada' },
-    { id: 'aj-rm-std', name: 'Standard Suite', capacity: 'Máx. 3 personas', description: 'Cabaña-suite espaciosa con cama de lujo, sala de estar, terraza privada y vistas al bosque' },
-    { id: 'aj-rm-prem', name: 'Premium Suite', capacity: 'Máx. 3 personas', description: 'Confort superior, chimenea de leña, balcón panorámico y amenidades prémium' },
-    { id: 'aj-rm-mst', name: 'Master Suite', capacity: 'Máx. 2 personas', description: 'Máxima exclusividad, cama King Size, sala amplia, chimenea y vistas panorámicas al Pico del Águila' }
-  ],
-  'Orgánico Tepoztlán': [
-    { id: 'tp-rm-std', name: 'Habitación Estándar', capacity: 'Máx. 2 personas', description: 'Cama King Size, terraza y jardín privado con atmósfera mística de quietud' },
-    { id: 'tp-rm-prem', name: 'Habitación Premium', capacity: 'Máx. 2 personas', description: 'Cama King Size, sala de estar independiente con muebles de diseño, terraza y jardín privado' }
-  ],
-  'Orgánico Valle de Bravo': [
-    { id: 'vb-rm-mst', name: 'Suite Master', capacity: 'Máx. 2 personas', description: 'Cama King Size, terraza privada, salita de estar, madera viva y minibar de cortesía' },
-    { id: 'vb-rm-prem', name: 'Suite Premium', capacity: 'Máx. 2-4 personas', description: 'Opción 1 King o 2 Queen, balcón con vistas al bosque y jardines interiores, aislamiento acústico' }
-  ],
-  'Frontera 49 Roma Norte': [
-    { id: 'f49-rm-dlx', name: 'Habitación Deluxe', capacity: 'Máx. 2 personas', description: 'Máxima privacidad, baño y regadera privados en la habitación, cama King o Queen' },
-    { id: 'f49-rm-std', name: 'Habitación Estándar / Doble', capacity: 'Máx. 1-2 personas', description: 'Cama individual o matrimonial, baño exterior compartido impecable' },
-    { id: 'f49-rm-dor', name: 'Dormitorio Compartido', capacity: '1 cama individual', description: 'Camas individuales en dormitorio contemporáneo con lockers y acceso a coworking' }
-  ],
-  'Centro Cultural Quinta Soledad': [
-    { id: 'qs-rm-uto-mst', name: 'Suite Utopía (Casona Histórica)', capacity: 'Máx. 2 personas', description: 'Suite señorial en casona virreinal de 1870, techos altos, cama King y lencería fina' },
-    { id: 'qs-rm-uto-dob', name: 'Habitación Utopía Doble', capacity: 'Máx. 4 personas', description: 'Dos camas en el claustro histórico de la casona con vista a jardines centenarios' },
-    { id: 'qs-rm-her-sen', name: 'Habitación Hermitage Sencilla', capacity: 'Máx. 1-2 personas', description: 'Ala Hotel Express Hermitage, cama matrimonial, baño privado y desayuno' },
-    { id: 'qs-rm-her-dob', name: 'Habitación Hermitage Doble', capacity: 'Máx. 2-4 personas', description: 'Ala Hotel Express Hermitage, dos camas individuales, funcional para grupos corporativos' }
+    { id: 'aj-rm-mini', name: 'Mini estándar', totalCount: 2, capacity: '2 habitaciones', description: 'Refugio íntimo en el bosque, calefacción y terraza privada' },
+    { id: 'aj-rm-std', name: 'Estándar', totalCount: 5, capacity: '5 habitaciones', description: 'Cabaña-suite espaciosa con cama de lujo, sala de estar y vistas al bosque' },
+    { id: 'aj-rm-prem', name: 'Premium', totalCount: 11, capacity: '11 habitaciones', description: 'Confort superior, chimenea de leña y balcón panorámico' },
+    { id: 'aj-rm-mst', name: 'Master', totalCount: 12, capacity: '12 habitaciones', description: 'Máxima exclusividad, cama King Size, sala amplia y vistas al Pico del Águila' }
   ],
   'Orgánico Veracruz': [
-    { id: 'vr-rm-sui-pla', name: 'Suite de Playa Frente al Mar', capacity: 'Máx. 2 personas', description: 'Cama King Size con terraza privada y vista directa a las olas de Costa Esmeralda' },
-    { id: 'vr-rm-bun-fam', name: 'Bungalow Familiar Costa Esmeralda', capacity: 'Máx. 4-6 personas', description: 'Espacio amplio para familias o grupos de eventos con área de estar y múltiples camas' },
-    { id: 'vr-rm-dob-jar', name: 'Habitación Doble Estándar Jardín', capacity: 'Máx. 2-4 personas', description: 'Dos camas dobles, aire acondicionado y vista a la alberca y jardines tropicales' }
+    { id: 'vr-rm-dob', name: 'Doble grandes', totalCount: 2, capacity: '2 habitaciones', description: 'Habitaciones dobles amplias frente a la zona costera' },
+    { id: 'vr-rm-fam', name: 'Familiares', totalCount: 8, capacity: '8 habitaciones', description: 'Espacio amplio para familias o grupos de eventos' },
+    { id: 'vr-rm-ind', name: 'Individuales', totalCount: 5, capacity: '5 habitaciones', description: 'Habitación individual con aire acondicionado y amenidades' },
+    { id: 'vr-rm-ind-alb', name: 'Individuales con alberca', totalCount: 6, capacity: '6 habitaciones', description: 'Habitación individual con acceso/vista directa a la alberca' }
+  ],
+  'Orgánico Valle de Bravo': [
+    { id: 'vb-rm-fam', name: 'Familiares', totalCount: 9, capacity: '9 habitaciones', description: 'Cabaña/suite familiar rodeada de bosque y jardines' },
+    { id: 'vb-rm-prem', name: 'Premium', totalCount: 14, capacity: '14 habitaciones', description: 'Balcón con vistas al bosque y jardines interiores' },
+    { id: 'vb-rm-mst', name: 'Master', totalCount: 16, capacity: '16 habitaciones', description: 'Cama King Size, terraza privada, salita de estar y madera viva' }
+  ],
+  'Orgánico Tepoztlán': [
+    { id: 'tp-rm-std', name: 'Estándar', totalCount: 10, capacity: '10 habitaciones', description: 'Cama King Size, terraza y jardín privado' },
+    { id: 'tp-rm-prem', name: 'Premium', totalCount: 10, capacity: '10 habitaciones', description: 'Cama King Size, sala de estar independiente, terraza y jardín privado' }
+  ],
+  'Centro Cultural Quinta Soledad': [
+    { id: 'qs-rm-uto', name: 'Utopía', totalCount: 24, capacity: '24 habitaciones', description: 'Habitaciones en la casona histórica del claustro' },
+    { id: 'qs-rm-her-king', name: 'Hermitage King', totalCount: 22, capacity: '22 habitaciones', description: 'Ala Hotel Express Hermitage con cama King Size' },
+    { id: 'qs-rm-her-queen', name: 'Hermitage Queen', totalCount: 10, capacity: '10 habitaciones', description: 'Ala Hotel Express Hermitage con cama Queen Size' },
+    { id: 'qs-rm-ind', name: 'Individual', totalCount: 14, capacity: '14 habitaciones', description: 'Habitación individual funcional para grupos y eventos' }
+  ],
+  'Frontera 49 Roma Norte': [
+    { id: 'f49-rm-comp', name: 'Habitaciones con baño compartido', totalCount: 23, capacity: '23 habitaciones', description: 'Habitación en casona Roma Norte con baño exterior compartido' },
+    { id: 'f49-rm-dlx', name: 'Deluxe', totalCount: 3, capacity: '3 habitaciones', description: 'Máxima privacidad con baño y regadera privados en la habitación' }
   ]
 };
 

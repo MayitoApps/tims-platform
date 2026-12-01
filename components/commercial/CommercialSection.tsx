@@ -22,7 +22,7 @@ import {
   getExecutiveEventStatus
 } from '@/lib/types';
 import { HOTEL_PROPERTIES, HOTEL_SPACES, HOTEL_ROOM_TYPES } from '@/lib/initial-data';
-import { formatCurrency, formatDate, formatMoneyInput, parseMoneyInput, getHotelDealStageBadge, getDealCategoryLabel, safeExternalUrl, getLocalDateStr, calculateProgressPercent, readPersistedNavValue, writePersistedNavValue, findContractedConflicts, getDealAllDateRanges, doDealDateRangesOverlap } from '@/lib/utils';
+import { formatCurrency, formatDate, formatMoneyInput, parseMoneyInput, getHotelDealStageBadge, getDealCategoryLabel, safeExternalUrl, getLocalDateStr, calculateProgressPercent, readPersistedNavValue, writePersistedNavValue, findContractedConflicts, getDealAllDateRanges, doDealDateRangesOverlap, getRemainingRoomsForHotelDate, validateContractedRoomCapacity } from '@/lib/utils';
 import { SharedCalendar } from '@/components/SharedCalendar';
 import { QuotationPrintModal } from './QuotationPrintModal';
 import { AvailabilityCheckerModal } from './AvailabilityCheckerModal';
@@ -291,14 +291,23 @@ export function CommercialSection({
     );
   };
 
+  const createRoomAvailability = getRemainingRoomsForHotelDate(
+    hotel,
+    checkIn,
+    isHourlyEvent ? checkIn : checkOut,
+    availableRoomTypes,
+    calendarDeals
+  );
+
   const handleRoomQtyChange = (roomName: string, deltaOrVal: number | string) => {
+    const maxAvail = createRoomAvailability[roomName]?.available ?? 999;
     setRoomQuantities((prev) => {
       const current = prev[roomName] || 0;
       let nextVal = 0;
       if (typeof deltaOrVal === 'number') {
-        nextVal = Math.max(0, current + deltaOrVal);
+        nextVal = Math.min(maxAvail, Math.max(0, current + deltaOrVal));
       } else {
-        nextVal = Math.max(0, parseInt(deltaOrVal) || 0);
+        nextVal = Math.min(maxAvail, Math.max(0, parseInt(deltaOrVal) || 0));
       }
       const updated = { ...prev, [roomName]: nextVal };
       const totalRooms = Object.values(updated).reduce((acc, count) => acc + count, 0);
@@ -824,14 +833,24 @@ export function CommercialSection({
     );
   };
 
+  const editRoomAvailability = getRemainingRoomsForHotelDate(
+    editHotel,
+    editCheckIn,
+    editIsHourlyEvent ? editCheckIn : editCheckOut,
+    HOTEL_ROOM_TYPES[editHotel] || [],
+    calendarDeals,
+    editingDeal?.id
+  );
+
   const handleEditRoomQtyChange = (roomName: string, deltaOrVal: number | string) => {
+    const maxAvail = editRoomAvailability[roomName]?.available ?? 999;
     setEditRoomQuantities((prev) => {
       const current = prev[roomName] || 0;
       let nextVal = 0;
       if (typeof deltaOrVal === 'number') {
-        nextVal = Math.max(0, current + deltaOrVal);
+        nextVal = Math.min(maxAvail, Math.max(0, current + deltaOrVal));
       } else {
-        nextVal = Math.max(0, parseInt(deltaOrVal) || 0);
+        nextVal = Math.min(maxAvail, Math.max(0, parseInt(deltaOrVal) || 0));
       }
       const updated = { ...prev, [roomName]: nextVal };
       const totalRooms = Object.values(updated).reduce((acc, count) => acc + count, 0);
@@ -884,6 +903,22 @@ export function CommercialSection({
         setEditConflictError(
           `⛔ No se puede firmar contrato: el espacio ${first.conflictingSpaces.join(', ')} ya está contratado por "${first.contractedDeal.companyOrAgency}" (${first.contractedDeal.code}) del ${formatDate(first.contractedDeal.checkInDate)} al ${formatDate(first.contractedDeal.checkOutDate)}.`
         );
+        return;
+      }
+
+      const candidateRooms = editNoRoomsRequired
+        ? []
+        : Object.entries(editRoomQuantities)
+            .filter(([_, count]) => count > 0)
+            .map(([roomTypeName, count]) => ({ roomTypeName, count }));
+      const roomErr = validateContractedRoomCapacity(
+        { ...candidateDeal, requestedRooms: candidateRooms, noRoomsRequired: editNoRoomsRequired },
+        HOTEL_ROOM_TYPES[editHotel] || [],
+        calendarDeals,
+        candidateRange
+      );
+      if (roomErr) {
+        setEditConflictError(`⛔ ${roomErr}`);
         return;
       }
     }
@@ -2057,19 +2092,27 @@ export function CommercialSection({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-52 overflow-y-auto pr-1">
                   {availableRoomTypes.map((rt) => {
                     const qty = roomQuantities[rt.name] || 0;
+                    const availInfo = createRoomAvailability[rt.name] || { total: rt.totalCount, booked: 0, available: rt.totalCount };
+                    const isAtMax = qty >= availInfo.available;
                     return (
                       <div
                         key={rt.id}
                         className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between ${qty > 0
                             ? 'bg-emerald-50/90 border-emerald-500 text-stone-900 shadow-2xs'
-                            : 'bg-white border-stone-200 text-stone-700'
+                            : availInfo.available === 0
+                              ? 'bg-rose-50/50 border-rose-200 text-stone-500'
+                              : 'bg-white border-stone-200 text-stone-700'
                           }`}
                       >
                         <div>
                           <div className="flex items-center justify-between gap-1">
                             <span className="font-bold text-xs text-stone-900">{rt.name}</span>
-                            <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded px-1.5 py-0.2 shrink-0">
-                              {rt.capacity}
+                            <span className={`text-[9px] font-bold rounded px-1.5 py-0.2 shrink-0 border ${
+                              availInfo.available === 0
+                                ? 'text-rose-800 bg-rose-100 border-rose-200'
+                                : 'text-emerald-800 bg-emerald-50 border-emerald-200/80'
+                            }`}>
+                              {availInfo.available} disp. de {availInfo.total}
                             </span>
                           </div>
                           <p className="text-[10px] text-stone-500 mt-1 leading-tight">{rt.description}</p>
@@ -2081,13 +2124,15 @@ export function CommercialSection({
                             <button
                               type="button"
                               onClick={() => handleRoomQtyChange(rt.name, -1)}
-                              className="w-6 h-6 rounded-md bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold flex items-center justify-center text-xs transition-colors"
+                              disabled={qty <= 0}
+                              className="w-6 h-6 rounded-md bg-stone-100 hover:bg-stone-200 disabled:opacity-40 text-stone-700 font-bold flex items-center justify-center text-xs transition-colors"
                             >
                               -
                             </button>
                             <input
                               type="number"
                               min="0"
+                              max={availInfo.available}
                               value={qty}
                               onChange={(e) => handleRoomQtyChange(rt.name, e.target.value)}
                               className="w-12 text-center border border-stone-300 rounded-md py-0.5 text-xs font-mono font-bold bg-white focus:ring-1 focus:ring-emerald-500 focus:outline-none"
@@ -2095,7 +2140,8 @@ export function CommercialSection({
                             <button
                               type="button"
                               onClick={() => handleRoomQtyChange(rt.name, 1)}
-                              className="w-6 h-6 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-bold flex items-center justify-center text-xs transition-colors shadow-2xs"
+                              disabled={isAtMax}
+                              className="w-6 h-6 rounded-md bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold flex items-center justify-center text-xs transition-colors shadow-2xs"
                             >
                               +
                             </button>
@@ -2938,6 +2984,8 @@ export function CommercialSection({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pt-1">
                   {(HOTEL_ROOM_TYPES[editHotel] || []).map((room) => {
                     const count = editRoomQuantities[room.name] || 0;
+                    const availInfo = editRoomAvailability[room.name] || { total: room.totalCount, booked: 0, available: room.totalCount };
+                    const isAtMax = count >= availInfo.available;
                     return (
                       <div
                         key={room.id}
@@ -2945,13 +2993,16 @@ export function CommercialSection({
                       >
                         <div className="min-w-0">
                           <p className="font-bold text-stone-900 text-[11px] truncate">{room.name}</p>
-                          <p className="text-[9px] text-stone-500 truncate">{room.capacity}</p>
+                          <p className={`text-[9px] font-semibold truncate ${availInfo.available === 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                            {availInfo.available} disp. de {availInfo.total}
+                          </p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => handleEditRoomQtyChange(room.name, -1)}
-                            className="w-6 h-6 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold flex items-center justify-center text-xs"
+                            disabled={count <= 0}
+                            className="w-6 h-6 rounded-lg bg-stone-100 hover:bg-stone-200 disabled:opacity-40 text-stone-800 font-bold flex items-center justify-center text-xs"
                           >
                             -
                           </button>
@@ -2961,7 +3012,8 @@ export function CommercialSection({
                           <button
                             type="button"
                             onClick={() => handleEditRoomQtyChange(room.name, 1)}
-                            className="w-6 h-6 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold flex items-center justify-center text-xs"
+                            disabled={isAtMax}
+                            className="w-6 h-6 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold flex items-center justify-center text-xs"
                           >
                             +
                           </button>
@@ -4500,7 +4552,13 @@ export function CommercialSection({
               const allDateOptions = getDealAllDateRanges(pendingContractDeal);
               const selectedRange = allDateOptions.find((r) => r.id === pendingContractDateId) || allDateOptions[0];
               const conflictsForSelected = findContractedConflicts(pendingContractDeal, calendarDeals, selectedRange);
-              const isBlockedByContract = conflictsForSelected.length > 0;
+              const roomCapacityError = validateContractedRoomCapacity(
+                pendingContractDeal,
+                HOTEL_ROOM_TYPES[pendingContractDeal.hotelName] || [],
+                calendarDeals,
+                selectedRange
+              );
+              const isBlockedByContract = conflictsForSelected.length > 0 || Boolean(roomCapacityError);
 
               const finalizeContract = (withAttachment: boolean) => {
                 if (isBlockedByContract) return;
@@ -4565,10 +4623,15 @@ export function CommercialSection({
                   )}
 
                   {isBlockedByContract && (
-                    <div className="text-xs font-semibold text-rose-900 bg-rose-50 border border-rose-300 rounded-xl px-3 py-2.5">
-                      ⛔ No puedes firmar esta fecha: el espacio{' '}
-                      <strong>{conflictsForSelected[0].conflictingSpaces.join(', ')}</strong> ya tiene contrato firmado con{' '}
-                      <strong>{conflictsForSelected[0].contractedDeal.companyOrAgency}</strong> ({conflictsForSelected[0].contractedDeal.code}).
+                    <div className="text-xs font-semibold text-rose-900 bg-rose-50 border border-rose-300 rounded-xl px-3 py-2.5 space-y-1">
+                      {conflictsForSelected.length > 0 && (
+                        <div>
+                          ⛔ No puedes firmar esta fecha: el espacio{' '}
+                          <strong>{conflictsForSelected[0].conflictingSpaces.join(', ')}</strong> ya tiene contrato firmado con{' '}
+                          <strong>{conflictsForSelected[0].contractedDeal.companyOrAgency}</strong> ({conflictsForSelected[0].contractedDeal.code}).
+                        </div>
+                      )}
+                      {roomCapacityError && <div>⛔ {roomCapacityError}</div>}
                     </div>
                   )}
 

@@ -1,4 +1,4 @@
-import { MarketingCampaignStatus, HotelDealStage, DealCategory, HotelDeal, DealDateOption } from './types';
+import { MarketingCampaignStatus, HotelDealStage, DealCategory, HotelDeal, DealDateOption, HotelRoomType } from './types';
 
 function timeToMinutes(t?: string, fallback = 0): number {
   if (!t) return fallback;
@@ -76,6 +76,83 @@ export function findContractedConflicts(
     }
   }
   return conflicts;
+}
+
+export interface RoomAvailabilityInfo {
+  total: number;
+  booked: number;
+  available: number;
+}
+
+export function getRemainingRoomsForHotelDate(
+  hotelName: string,
+  checkIn: string,
+  checkOut: string,
+  roomTypes: HotelRoomType[],
+  deals: HotelDeal[],
+  excludeDealId?: string
+): Record<string, RoomAvailabilityInfo> {
+  const bookedByType: Record<string, number> = {};
+  const effectiveOut = checkOut || checkIn;
+
+  for (const d of deals) {
+    if (d.id === excludeDealId) continue;
+    if (d.hotelName !== hotelName) continue;
+    if (d.stage !== 'contratado') continue;
+    if (d.noRoomsRequired) continue;
+
+    const dOut = d.isHourlyEvent ? d.checkInDate : (d.checkOutDate || d.checkInDate);
+    const overlaps = checkIn <= dOut && effectiveOut >= d.checkInDate;
+    if (!overlaps) continue;
+
+    (d.requestedRooms || []).forEach((r) => {
+      bookedByType[r.roomTypeName] = (bookedByType[r.roomTypeName] || 0) + (r.count || 0);
+    });
+  }
+
+  const result: Record<string, RoomAvailabilityInfo> = {};
+  for (const rt of roomTypes) {
+    const total = rt.totalCount || 0;
+    const booked = bookedByType[rt.name] || 0;
+    result[rt.name] = {
+      total,
+      booked,
+      available: Math.max(0, total - booked)
+    };
+  }
+  return result;
+}
+
+export function validateContractedRoomCapacity(
+  targetDeal: HotelDeal,
+  roomTypes: HotelRoomType[],
+  allDeals: HotelDeal[],
+  overrideRange?: DealDateOption
+): string | null {
+  if (targetDeal.noRoomsRequired || !targetDeal.requestedRooms || targetDeal.requestedRooms.length === 0) {
+    return null;
+  }
+  const cIn = overrideRange ? overrideRange.checkInDate : targetDeal.checkInDate;
+  const cOut = overrideRange
+    ? (overrideRange.isHourlyEvent ? overrideRange.checkInDate : overrideRange.checkOutDate)
+    : (targetDeal.isHourlyEvent ? targetDeal.checkInDate : targetDeal.checkOutDate);
+
+  const avail = getRemainingRoomsForHotelDate(
+    targetDeal.hotelName,
+    cIn,
+    cOut,
+    roomTypes,
+    allDeals,
+    targetDeal.id
+  );
+
+  for (const req of targetDeal.requestedRooms) {
+    const info = avail[req.roomTypeName];
+    if (info && req.count > info.available) {
+      return `No hay suficientes habitaciones "${req.roomTypeName}" disponibles (${info.available} libres de ${info.total}, solicitadas ${req.count}).`;
+    }
+  }
+  return null;
 }
 
 export function formatCurrency(amount: number, currency: 'MXN' | 'USD' = 'MXN'): string {
