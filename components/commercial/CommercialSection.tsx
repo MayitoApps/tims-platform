@@ -7,6 +7,7 @@ import {
   DealCategory,
   DealRequirement,
   DealTimelineItem,
+  DealDateOption,
   UserProfile,
   RequestedRoomType,
   PaymentStatus,
@@ -21,7 +22,7 @@ import {
   getExecutiveEventStatus
 } from '@/lib/types';
 import { HOTEL_PROPERTIES, HOTEL_SPACES, HOTEL_ROOM_TYPES } from '@/lib/initial-data';
-import { formatCurrency, formatDate, formatMoneyInput, parseMoneyInput, getHotelDealStageBadge, getDealCategoryLabel, safeExternalUrl, getLocalDateStr, calculateProgressPercent, readPersistedNavValue, writePersistedNavValue } from '@/lib/utils';
+import { formatCurrency, formatDate, formatMoneyInput, parseMoneyInput, getHotelDealStageBadge, getDealCategoryLabel, safeExternalUrl, getLocalDateStr, calculateProgressPercent, readPersistedNavValue, writePersistedNavValue, findContractedConflicts, getDealAllDateRanges, doDealDateRangesOverlap } from '@/lib/utils';
 import { SharedCalendar } from '@/components/SharedCalendar';
 import { QuotationPrintModal } from './QuotationPrintModal';
 import { AvailabilityCheckerModal } from './AvailabilityCheckerModal';
@@ -232,6 +233,8 @@ export function CommercialSection({
   const [pendingContractDeal, setPendingContractDeal] = useState<HotelDeal | null>(null);
   const [pendingContractUrl, setPendingContractUrl] = useState('');
   const [pendingContractFileName, setPendingContractFileName] = useState('');
+  const [pendingContractDateId, setPendingContractDateId] = useState<string>('primary');
+  const [editAlternateDates, setEditAlternateDates] = useState<DealDateOption[]>([]);
 
   // Form states - Deal
   const [clientName, setClientName] = useState('');
@@ -253,6 +256,7 @@ export function CommercialSection({
   const [isHourlyEvent, setIsHourlyEvent] = useState(false);
   const [eventStartTime, setEventStartTime] = useState('10:00');
   const [eventEndTime, setEventEndTime] = useState('16:00');
+  const [alternateDates, setAlternateDates] = useState<DealDateOption[]>([]);
   const [notes, setNotes] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -665,6 +669,7 @@ export function CommercialSection({
     setEditIsHourlyEvent(Boolean(deal.isHourlyEvent));
     setEditEventStartTime(deal.eventStartTime || '10:00');
     setEditEventEndTime(deal.eventEndTime || '16:00');
+    setEditAlternateDates(deal.alternateDates ? [...deal.alternateDates] : []);
     setEditNotes(deal.notes || '');
     setEditEmail(deal.contactEmail || '');
     setEditPhone(deal.contactPhone || '');
@@ -852,37 +857,34 @@ export function CommercialSection({
     if (!editingDeal) return;
     if (!editClientName.trim()) return;
 
-    // Strict overlap check against OTHER deals (exclude current editing deal)
-    if (editStage === 'contratado' || editStage === 'negociacion') {
+    // Solo se bloquean espacios/fechas cuando el evento tiene Contrato Firmado (contratado)
+    if (editStage === 'contratado') {
       const targetSpaces = editSelectedSpaces.length > 0
         ? editSelectedSpaces
         : (HOTEL_SPACES[editHotel] || []).map((s) => s.name);
 
-      const newIn = new Date(editCheckIn).getTime();
-      const newOut = new Date(editCheckOut).getTime();
+      const candidateRange: DealDateOption = {
+        id: 'primary',
+        checkInDate: editCheckIn,
+        checkOutDate: editIsHourlyEvent ? editCheckIn : editCheckOut,
+        isHourlyEvent: editIsHourlyEvent,
+        eventStartTime: editIsHourlyEvent ? editEventStartTime : undefined,
+        eventEndTime: editIsHourlyEvent ? editEventEndTime : undefined
+      };
 
-      for (const d of calendarDeals) {
-        if (d.id === editingDeal.id) continue; // Exclude self
-        if (d.hotelName !== editHotel) continue;
-        if (d.stage === 'perdido') continue;
+      const candidateDeal: HotelDeal = {
+        ...editingDeal,
+        hotelName: editHotel,
+        selectedSpaces: targetSpaces
+      };
 
-        const dIn = new Date(d.checkInDate).getTime();
-        const dOut = new Date(d.checkOutDate).getTime();
-
-        const datesOverlap = newIn <= dOut && newOut >= dIn;
-
-        if (datesOverlap) {
-          const conflictingSpaces = (d.selectedSpaces || []).filter((sp) =>
-            targetSpaces.includes(sp)
-          );
-
-          if (conflictingSpaces.length > 0) {
-            setEditConflictError(
-              'Conflicto de Fechas: El espacio ' + conflictingSpaces.join(', ') + ' ya está reservado por ' + d.companyOrAgency + ' (' + d.code + ') del ' + d.checkInDate + ' al ' + d.checkOutDate + '. Elige otras fechas o espacios para continuar.'
-            );
-            return;
-          }
-        }
+      const contractedConflicts = findContractedConflicts(candidateDeal, calendarDeals, candidateRange);
+      if (contractedConflicts.length > 0) {
+        const first = contractedConflicts[0];
+        setEditConflictError(
+          `⛔ No se puede firmar contrato: el espacio ${first.conflictingSpaces.join(', ')} ya está contratado por "${first.contractedDeal.companyOrAgency}" (${first.contractedDeal.code}) del ${formatDate(first.contractedDeal.checkInDate)} al ${formatDate(first.contractedDeal.checkOutDate)}.`
+        );
+        return;
       }
     }
 
@@ -936,6 +938,7 @@ export function CommercialSection({
       isHourlyEvent: editIsHourlyEvent,
       eventStartTime: editIsHourlyEvent ? editEventStartTime : undefined,
       eventEndTime: editIsHourlyEvent ? editEventEndTime : undefined,
+      alternateDates: editAlternateDates,
       assignedRep: editAssignedRepName,
       assignedEmail: editAssignedRepEmail,
       notes: editNotes,
@@ -948,6 +951,9 @@ export function CommercialSection({
     };
 
     onUpdateDeal(updated);
+    if (updated.stage === 'contratado' && editingDeal.stage !== 'contratado') {
+      notifyQuotedConflictsOnContract(updated);
+    }
     setIsEditModalOpen(false);
     setEditingDeal(null);
   };
@@ -958,7 +964,7 @@ export function CommercialSection({
     setDealToDelete(null);
   };
 
-  // VALIDACIÓN ESTRICTA DE CONFLICTO DE FECHAS Y ESPACIOS
+  // Alta de cotización/evento: permite cotizar mismos espacios y fechas; solo se bloquea al firmar contrato
   const handleCreateDeal = (e: React.FormEvent) => {
     e.preventDefault();
     setConflictError(null);
@@ -966,22 +972,6 @@ export function CommercialSection({
     if (!clientName.trim() || !company.trim()) return;
 
     const spacesToBook = selectedSpaces.length > 0 ? selectedSpaces : [availableSpaces[0]?.name || 'Área Principal'];
-
-    // Validar si existe alguna reserva activa en el mismo hotel con solapamiento de fechas y espacios (contra todos los eventos del calendario)
-    for (const deal of calendarDeals) {
-      if (deal.hotelName === hotel && deal.stage !== 'perdido') {
-        const isDateOverlap = checkIn <= deal.checkOutDate && checkOut >= deal.checkInDate;
-        if (isDateOverlap) {
-          const conflictingSpaces = spacesToBook.filter((sp) => deal.selectedSpaces.includes(sp));
-          if (conflictingSpaces.length > 0) {
-            setConflictError(
-              `⚠️ Conflicto de disponibilidad: El espacio "${conflictingSpaces.join(', ')}" en ${hotel} ya se encuentra reservado del ${formatDate(deal.checkInDate)} al ${formatDate(deal.checkOutDate)} para "${deal.companyOrAgency}". No es posible reservar el mismo espacio en estas fechas.`
-            );
-            return; // DETIENE EL GUARDADO
-          }
-        }
-      }
-    }
 
     const requestedRoomsList: RequestedRoomType[] = noRoomsRequired
       ? []
@@ -1024,6 +1014,7 @@ export function CommercialSection({
       isHourlyEvent,
       eventStartTime: isHourlyEvent ? eventStartTime : undefined,
       eventEndTime: isHourlyEvent ? eventEndTime : undefined,
+      alternateDates,
       assignedRep: currentUser?.name || 'Alejandra Ocaña',
       assignedEmail: currentUser?.email || 'marketinggrupoorganico@gmail.com',
       comments: [],
@@ -1063,6 +1054,7 @@ export function CommercialSection({
     setIsHourlyEvent(false);
     setEventStartTime('10:00');
     setEventEndTime('16:00');
+    setAlternateDates([]);
     setCheckIn(getLocalDateStr());
     setCheckOut(getLocalDateStr(new Date(Date.now() + 2 * 86400000)));
     setIsDealModalOpen(false);
@@ -1120,6 +1112,48 @@ export function CommercialSection({
     }
   };
 
+  const notifyQuotedConflictsOnContract = (signedDeal: HotelDeal) => {
+    if (!onAddNotification) return;
+    const signedRange: DealDateOption = {
+      id: 'primary',
+      checkInDate: signedDeal.checkInDate,
+      checkOutDate: signedDeal.checkOutDate,
+      isHourlyEvent: signedDeal.isHourlyEvent,
+      eventStartTime: signedDeal.eventStartTime,
+      eventEndTime: signedDeal.eventEndTime
+    };
+    const signedSpaces = signedDeal.selectedSpaces || [];
+    if (signedSpaces.length === 0) return;
+
+    calendarDeals.forEach((other) => {
+      if (other.id === signedDeal.id) return;
+      if (other.hotelName !== signedDeal.hotelName) return;
+      if (other.stage === 'contratado' || other.stage === 'perdido') return;
+
+      const sharedSpaces = (other.selectedSpaces || []).filter((sp) => signedSpaces.includes(sp));
+      if (sharedSpaces.length === 0) return;
+
+      const overlaps = getDealAllDateRanges(other).some((r) => doDealDateRangesOverlap(r, signedRange));
+      if (!overlaps) return;
+
+      if (!other.assignedEmail && !other.assignedRep) return;
+
+      onAddNotification({
+        id: `contract-conflict-${signedDeal.id}-${other.id}-${Date.now()}`,
+        title: `⚠️ Espacio ya contratado: ${sharedSpaces.join(', ')}`,
+        message: `El evento "${signedDeal.companyOrAgency}" firmó contrato para ${sharedSpaces.join(', ')} (${formatDate(signedDeal.checkInDate)}). Tu cotización "${other.companyOrAgency}" (${other.code}) ya no puede usar ese espacio en esa fecha.`,
+        type: 'event_active',
+        targetEmail: other.assignedEmail,
+        targetName: other.assignedRep,
+        authorName: currentUser?.name || 'Sistema TIMS',
+        linkSection: 'commercial',
+        targetId: other.id,
+        createdAt: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+        read: false
+      });
+    });
+  };
+
   const requestStageChange = (dealOrId: HotelDeal | string, nextStage: HotelDealStage) => {
     const targetDeal =
       typeof dealOrId === 'string'
@@ -1127,13 +1161,29 @@ export function CommercialSection({
         : dealOrId;
     if (!targetDeal) return;
 
-    if (nextStage === 'contratado' && !targetDeal.contractUrl) {
-      setPendingContractDeal(targetDeal);
-      setPendingContractUrl('');
-      setPendingContractFileName('');
-      setContractUploadError(null);
+    if (nextStage === 'contratado') {
+      const hasMultipleDates = (targetDeal.alternateDates?.length || 0) > 0;
+      const contractedConflicts = findContractedConflicts(targetDeal, calendarDeals);
+      if (!targetDeal.contractUrl || hasMultipleDates || contractedConflicts.length > 0) {
+        setPendingContractDeal(targetDeal);
+        setPendingContractUrl(targetDeal.contractUrl || '');
+        setPendingContractFileName(targetDeal.contractFileName || '');
+        setPendingContractDateId('primary');
+        setContractUploadError(
+          contractedConflicts.length > 0
+            ? `⛔ Conflicto: ${contractedConflicts[0].conflictingSpaces.join(', ')} ya está contratado por "${contractedConflicts[0].contractedDeal.companyOrAgency}" (${contractedConflicts[0].contractedDeal.code}) del ${formatDate(contractedConflicts[0].contractedDeal.checkInDate)} al ${formatDate(contractedConflicts[0].contractedDeal.checkOutDate)}.`
+            : null
+        );
+        return;
+      }
+      onUpdateDealStage(targetDeal.id, 'contratado');
+      notifyQuotedConflictsOnContract({ ...targetDeal, stage: 'contratado' });
+      if (viewingDeal && viewingDeal.id === targetDeal.id) {
+        setViewingDeal({ ...viewingDeal, stage: 'contratado' });
+      }
       return;
     }
+
     onUpdateDealStage(targetDeal.id, nextStage);
     if (viewingDeal && viewingDeal.id === targetDeal.id) {
       setViewingDeal({ ...viewingDeal, stage: nextStage });
@@ -1594,6 +1644,10 @@ export function CommercialSection({
                   <div className="space-y-2.5 overflow-y-auto flex-1 pr-0.5">
                     {columnDeals.map((deal) => {
                       const isBeingDragged = draggedDealId === deal.id;
+                      const hasContractConflict =
+                        deal.stage !== 'contratado' &&
+                        deal.stage !== 'perdido' &&
+                        findContractedConflicts(deal, calendarDeals).length > 0;
 
                       return (
                         <div
@@ -1610,7 +1664,9 @@ export function CommercialSection({
                           }}
                           className={`bg-white border rounded-xl px-3 py-2.5 shadow-2xs hover:shadow-md transition-all space-y-1 cursor-pointer ${isBeingDragged
                               ? 'opacity-35 border-dashed border-emerald-500 scale-98 cursor-grabbing'
-                              : 'border-stone-200 hover:border-emerald-400 hover:ring-1 hover:ring-emerald-300/40'
+                              : hasContractConflict
+                                ? 'border-rose-300 bg-rose-50/40 hover:border-rose-500'
+                                : 'border-stone-200 hover:border-emerald-400 hover:ring-1 hover:ring-emerald-300/40'
                             }`}
                           title="Haz clic para ver toda la información del evento"
                         >
@@ -1623,6 +1679,11 @@ export function CommercialSection({
                           <div className="text-[11px] text-stone-500 truncate" title={deal.assignedRep}>
                             👤 {deal.assignedRep}
                           </div>
+                          {hasContractConflict && (
+                            <div className="text-[9px] font-bold text-rose-700 bg-rose-100 border border-rose-200 rounded px-1.5 py-0.5 truncate">
+                              ⚠️ Espacio ya contratado
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -2284,6 +2345,133 @@ export function CommercialSection({
                     </div>
                   )}
                 </div>
+
+                {/* Fechas alternativas / adicionales cotizadas */}
+                <div className="pt-2 border-t border-stone-200/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold text-stone-600 uppercase tracking-wider">
+                      Fechas alternativas cotizadas ({alternateDates.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAlternateDates((prev) => [
+                          ...prev,
+                          {
+                            id: `alt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            checkInDate: checkIn,
+                            checkOutDate: isHourlyEvent ? checkIn : checkOut,
+                            isHourlyEvent,
+                            eventStartTime: isHourlyEvent ? eventStartTime : '10:00',
+                            eventEndTime: isHourlyEvent ? eventEndTime : '16:00'
+                          }
+                        ])
+                      }
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold cursor-pointer"
+                    >
+                      + Agregar otra fecha
+                    </button>
+                  </div>
+
+                  {alternateDates.map((alt, idx) => (
+                    <div key={alt.id} className="bg-white p-2.5 rounded-xl border border-stone-200 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold text-stone-700">Opción de fecha #{idx + 2}</span>
+                        <div className="flex items-center gap-2">
+                          <label className="flex items-center gap-1 text-[10px] font-semibold text-blue-800 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(alt.isHourlyEvent)}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setAlternateDates((prev) =>
+                                  prev.map((item) =>
+                                    item.id === alt.id
+                                      ? {
+                                          ...item,
+                                          isHourlyEvent: checked,
+                                          checkOutDate: checked ? item.checkInDate : item.checkOutDate
+                                        }
+                                      : item
+                                  )
+                                );
+                              }}
+                              className="accent-blue-600 rounded"
+                            />
+                            Por horas
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setAlternateDates((prev) => prev.filter((item) => item.id !== alt.id))}
+                            className="text-stone-400 hover:text-rose-600 text-xs font-bold px-1 cursor-pointer"
+                            title="Quitar fecha"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="date"
+                          value={alt.checkInDate}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setAlternateDates((prev) =>
+                              prev.map((item) =>
+                                item.id === alt.id
+                                  ? {
+                                      ...item,
+                                      checkInDate: val,
+                                      checkOutDate: item.isHourlyEvent ? val : item.checkOutDate
+                                    }
+                                  : item
+                              )
+                            );
+                          }}
+                          className="w-full border border-stone-300 rounded-lg px-2 py-1.5 text-xs text-stone-900"
+                        />
+                        {!alt.isHourlyEvent ? (
+                          <input
+                            type="date"
+                            value={alt.checkOutDate}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setAlternateDates((prev) =>
+                                prev.map((item) => (item.id === alt.id ? { ...item, checkOutDate: val } : item))
+                              );
+                            }}
+                            className="w-full border border-stone-300 rounded-lg px-2 py-1.5 text-xs text-stone-900"
+                          />
+                        ) : (
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="time"
+                              value={alt.eventStartTime || '10:00'}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setAlternateDates((prev) =>
+                                  prev.map((item) => (item.id === alt.id ? { ...item, eventStartTime: val } : item))
+                                );
+                              }}
+                              className="w-full border border-stone-300 rounded-lg px-1.5 py-1.5 text-xs text-stone-900"
+                            />
+                            <input
+                              type="time"
+                              value={alt.eventEndTime || '16:00'}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setAlternateDates((prev) =>
+                                  prev.map((item) => (item.id === alt.id ? { ...item, eventEndTime: val } : item))
+                                );
+                              }}
+                              className="w-full border border-stone-300 rounded-lg px-1.5 py-1.5 text-xs text-stone-900"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {/* Sección de Requerimientos Específicos (1 por 1 para checklist de la tarjeta) */}
@@ -2876,6 +3064,133 @@ export function CommercialSection({
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* Fechas alternativas / adicionales cotizadas (Edición) */}
+                <div className="pt-2 border-t border-stone-200/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold text-stone-600 uppercase tracking-wider">
+                      Fechas alternativas cotizadas ({editAlternateDates.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditAlternateDates((prev) => [
+                          ...prev,
+                          {
+                            id: `alt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            checkInDate: editCheckIn,
+                            checkOutDate: editIsHourlyEvent ? editCheckIn : editCheckOut,
+                            isHourlyEvent: editIsHourlyEvent,
+                            eventStartTime: editIsHourlyEvent ? editEventStartTime : '10:00',
+                            eventEndTime: editIsHourlyEvent ? editEventEndTime : '16:00'
+                          }
+                        ])
+                      }
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold cursor-pointer"
+                    >
+                      + Agregar otra fecha
+                    </button>
+                  </div>
+
+                  {editAlternateDates.map((alt, idx) => (
+                    <div key={alt.id} className="bg-white p-2.5 rounded-xl border border-stone-200 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold text-stone-700">Opción de fecha #{idx + 2}</span>
+                        <div className="flex items-center gap-2">
+                          <label className="flex items-center gap-1 text-[10px] font-semibold text-blue-800 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(alt.isHourlyEvent)}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setEditAlternateDates((prev) =>
+                                  prev.map((item) =>
+                                    item.id === alt.id
+                                      ? {
+                                          ...item,
+                                          isHourlyEvent: checked,
+                                          checkOutDate: checked ? item.checkInDate : item.checkOutDate
+                                        }
+                                      : item
+                                  )
+                                );
+                              }}
+                              className="accent-blue-600 rounded"
+                            />
+                            Por horas
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setEditAlternateDates((prev) => prev.filter((item) => item.id !== alt.id))}
+                            className="text-stone-400 hover:text-rose-600 text-xs font-bold px-1 cursor-pointer"
+                            title="Quitar fecha"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="date"
+                          value={alt.checkInDate}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setEditAlternateDates((prev) =>
+                              prev.map((item) =>
+                                item.id === alt.id
+                                  ? {
+                                      ...item,
+                                      checkInDate: val,
+                                      checkOutDate: item.isHourlyEvent ? val : item.checkOutDate
+                                    }
+                                  : item
+                              )
+                            );
+                          }}
+                          className="w-full border border-stone-300 rounded-lg px-2 py-1.5 text-xs text-stone-900"
+                        />
+                        {!alt.isHourlyEvent ? (
+                          <input
+                            type="date"
+                            value={alt.checkOutDate}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditAlternateDates((prev) =>
+                                prev.map((item) => (item.id === alt.id ? { ...item, checkOutDate: val } : item))
+                              );
+                            }}
+                            className="w-full border border-stone-300 rounded-lg px-2 py-1.5 text-xs text-stone-900"
+                          />
+                        ) : (
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="time"
+                              value={alt.eventStartTime || '10:00'}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setEditAlternateDates((prev) =>
+                                  prev.map((item) => (item.id === alt.id ? { ...item, eventStartTime: val } : item))
+                                );
+                              }}
+                              className="w-full border border-stone-300 rounded-lg px-1.5 py-1.5 text-xs text-stone-900"
+                            />
+                            <input
+                              type="time"
+                              value={alt.eventEndTime || '16:00'}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setEditAlternateDates((prev) =>
+                                  prev.map((item) => (item.id === alt.id ? { ...item, eventEndTime: val } : item))
+                                );
+                              }}
+                              className="w-full border border-stone-300 rounded-lg px-1.5 py-1.5 text-xs text-stone-900"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -3721,30 +4036,69 @@ export function CommercialSection({
                   </div>
                 </div>
 
-                {/* Fechas de Evento */}
-                <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-3">
-                    <span className="w-10 h-10 rounded-xl bg-white border border-stone-200 flex items-center justify-center text-lg shrink-0">
-                      📅
-                    </span>
-                    <div>
-                      <span className="font-bold text-stone-900 block text-sm">
-                        {viewingDeal.isHourlyEvent
-                          ? `${formatDate(viewingDeal.checkInDate)} (${viewingDeal.eventStartTime || '10:00'} – ${viewingDeal.eventEndTime || '16:00'} hrs)`
-                          : `${formatDate(viewingDeal.checkInDate)} → ${formatDate(viewingDeal.checkOutDate)}`}
-                      </span>
-                      <span className="text-stone-500 text-[11px]">
-                        {viewingDeal.isHourlyEvent
-                          ? `Evento por horas en ${viewingDeal.hotelName}${viewingDeal.noRoomsRequired ? ' · Sin habitaciones' : ''}`
-                          : `Bloqueo de calendario en ${viewingDeal.hotelName} (${getStayNights(viewingDeal.checkInDate, viewingDeal.checkOutDate)} noches de ocupación${viewingDeal.noRoomsRequired ? ' · Sin habitaciones' : ''})`}
-                      </span>
+                {/* Aviso de conflicto si otro evento ya firmó contrato en el mismo espacio/fecha */}
+                {viewingDeal.stage !== 'contratado' && viewingDeal.stage !== 'perdido' && (() => {
+                  const contractedConflicts = findContractedConflicts(viewingDeal, calendarDeals);
+                  if (contractedConflicts.length === 0) return null;
+                  return (
+                    <div className="bg-rose-50 border border-rose-300 rounded-2xl p-4 text-xs text-rose-900 space-y-1.5">
+                      <div className="font-bold flex items-center gap-1.5 text-rose-950">
+                        <span>⛔</span> Espacio ya contratado por otro evento
+                      </div>
+                      {contractedConflicts.map(({ contractedDeal, conflictingSpaces }) => (
+                        <p key={contractedDeal.id} className="leading-snug">
+                          El evento <strong>{contractedDeal.companyOrAgency}</strong> ({contractedDeal.code}) ya firmó contrato para{' '}
+                          <strong>{conflictingSpaces.join(', ')}</strong> ({formatDate(contractedDeal.checkInDate)} al {formatDate(contractedDeal.checkOutDate)}). Esta cotización ya no puede realizarse en ese espacio y fecha.
+                        </p>
+                      ))}
                     </div>
+                  );
+                })()}
+
+                {/* Fechas de Evento */}
+                <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 space-y-2.5 text-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="w-10 h-10 rounded-xl bg-white border border-stone-200 flex items-center justify-center text-lg shrink-0">
+                        📅
+                      </span>
+                      <div>
+                        <span className="font-bold text-stone-900 block text-sm">
+                          {viewingDeal.isHourlyEvent
+                            ? `${formatDate(viewingDeal.checkInDate)} (${viewingDeal.eventStartTime || '10:00'} – ${viewingDeal.eventEndTime || '16:00'} hrs)`
+                            : `${formatDate(viewingDeal.checkInDate)} → ${formatDate(viewingDeal.checkOutDate)}`}
+                        </span>
+                        <span className="text-stone-500 text-[11px]">
+                          {viewingDeal.isHourlyEvent
+                            ? `Evento por horas en ${viewingDeal.hotelName}${viewingDeal.noRoomsRequired ? ' · Sin habitaciones' : ''}`
+                            : `Bloqueo de calendario en ${viewingDeal.hotelName} (${getStayNights(viewingDeal.checkInDate, viewingDeal.checkOutDate)} noches de ocupación${viewingDeal.noRoomsRequired ? ' · Sin habitaciones' : ''})`}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-stone-200/80 text-stone-800 font-bold self-start sm:self-auto">
+                      {viewingDeal.isHourlyEvent
+                        ? `Horario: ${viewingDeal.eventStartTime || '10:00'} – ${viewingDeal.eventEndTime || '16:00'} hrs`
+                        : 'Check-in: 15:00 hrs · Check-out: 12:00 hrs'}
+                    </span>
                   </div>
-                  <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-stone-200/80 text-stone-800 font-bold self-start sm:self-auto">
-                    {viewingDeal.isHourlyEvent
-                      ? `Horario: ${viewingDeal.eventStartTime || '10:00'} – ${viewingDeal.eventEndTime || '16:00'} hrs`
-                      : 'Check-in: 15:00 hrs · Check-out: 12:00 hrs'}
-                  </span>
+
+                  {viewingDeal.alternateDates && viewingDeal.alternateDates.length > 0 && (
+                    <div className="pt-2 border-t border-stone-200 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 mr-1">
+                        Otras fechas cotizadas:
+                      </span>
+                      {viewingDeal.alternateDates.map((alt) => (
+                        <span
+                          key={alt.id}
+                          className="px-2.5 py-0.5 rounded-full bg-white border border-stone-300 text-stone-700 font-mono text-[10px] font-semibold"
+                        >
+                          {alt.isHourlyEvent
+                            ? `${formatDate(alt.checkInDate)} (${alt.eventStartTime || '10:00'}–${alt.eventEndTime || '16:00'})`
+                            : `${formatDate(alt.checkInDate)} → ${formatDate(alt.checkOutDate)}`}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Espacios Reservados Oficiales */}
@@ -4142,99 +4496,161 @@ export function CommercialSection({
               </button>
             </div>
 
-            {contractUploadError && (
-              <div className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
-                ⚠️ {contractUploadError}
-              </div>
-            )}
+            {(() => {
+              const allDateOptions = getDealAllDateRanges(pendingContractDeal);
+              const selectedRange = allDateOptions.find((r) => r.id === pendingContractDateId) || allDateOptions[0];
+              const conflictsForSelected = findContractedConflicts(pendingContractDeal, calendarDeals, selectedRange);
+              const isBlockedByContract = conflictsForSelected.length > 0;
 
-            <div className="space-y-3 text-xs">
-              <label className="cursor-pointer bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors">
-                <span>
-                  {isUploadingContract
-                    ? '⏳ Subiendo archivo...'
-                    : pendingContractFileName
-                    ? `✓ ${pendingContractFileName}`
-                    : '📎 Subir PDF o Imagen del Contrato'}
-                </span>
-                <input
-                  type="file"
-                  accept="application/pdf,image/*"
-                  disabled={isUploadingContract}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) {
-                      uploadContractFile(f, (url, name) => {
-                        setPendingContractUrl(url);
-                        setPendingContractFileName(name);
-                      });
-                    }
-                  }}
-                  className="hidden"
-                />
-              </label>
+              const finalizeContract = (withAttachment: boolean) => {
+                if (isBlockedByContract) return;
+                const updated: HotelDeal = {
+                  ...pendingContractDeal,
+                  stage: 'contratado',
+                  checkInDate: selectedRange.checkInDate,
+                  checkOutDate: selectedRange.isHourlyEvent ? selectedRange.checkInDate : selectedRange.checkOutDate,
+                  isHourlyEvent: selectedRange.isHourlyEvent,
+                  eventStartTime: selectedRange.isHourlyEvent ? selectedRange.eventStartTime : undefined,
+                  eventEndTime: selectedRange.isHourlyEvent ? selectedRange.eventEndTime : undefined,
+                  alternateDates: [],
+                  ...(withAttachment
+                    ? {
+                        contractUrl: pendingContractUrl.trim(),
+                        contractFileName: pendingContractFileName.trim() || undefined
+                      }
+                    : {})
+                };
+                onUpdateDeal(updated);
+                notifyQuotedConflictsOnContract(updated);
+                if (viewingDeal && viewingDeal.id === updated.id) {
+                  setViewingDeal(updated);
+                }
+                setPendingContractDeal(null);
+              };
 
-              <div>
-                <label className="block text-stone-700 font-bold mb-1">
-                  O pega el enlace del contrato
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://drive.google.com/..."
-                  value={pendingContractUrl}
-                  onChange={(e) => {
-                    setPendingContractUrl(e.target.value);
-                    if (!e.target.value) setPendingContractFileName('');
-                  }}
-                  className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-            </div>
+              return (
+                <>
+                  {allDateOptions.length > 1 && (
+                    <div className="space-y-1.5 text-xs bg-stone-50 p-3 rounded-xl border border-stone-200">
+                      <label className="block font-bold text-stone-800">
+                        📅 Elige la fecha definitiva que se contrató:
+                      </label>
+                      <div className="space-y-1.5">
+                        {allDateOptions.map((opt, idx) => (
+                          <label
+                            key={opt.id}
+                            className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer ${
+                              selectedRange.id === opt.id
+                                ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-bold'
+                                : 'bg-white border-stone-200 text-stone-700'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="contract-date-choice"
+                              checked={selectedRange.id === opt.id}
+                              onChange={() => setPendingContractDateId(opt.id)}
+                              className="accent-emerald-700"
+                            />
+                            <span>
+                              Opción {idx + 1}:{' '}
+                              {opt.isHourlyEvent
+                                ? `${formatDate(opt.checkInDate)} (${opt.eventStartTime || '10:00'}–${opt.eventEndTime || '16:00'} hrs)`
+                                : `${formatDate(opt.checkInDate)} al ${formatDate(opt.checkOutDate)}`}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
-            <div className="flex items-center justify-between gap-2 pt-3 border-t border-stone-200 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  onUpdateDealStage(pendingContractDeal.id, 'contratado');
-                  if (viewingDeal && viewingDeal.id === pendingContractDeal.id) {
-                    setViewingDeal({ ...viewingDeal, stage: 'contratado' });
-                  }
-                  setPendingContractDeal(null);
-                }}
-                className="px-3 py-2 rounded-xl text-stone-600 hover:bg-stone-100 font-semibold cursor-pointer"
-              >
-                Mover sin adjuntar
-              </button>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPendingContractDeal(null)}
-                  className="px-3.5 py-2 rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 font-semibold cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  disabled={isUploadingContract || !pendingContractUrl.trim()}
-                  onClick={() => {
-                    const updated: HotelDeal = {
-                      ...pendingContractDeal,
-                      stage: 'contratado',
-                      contractUrl: pendingContractUrl.trim(),
-                      contractFileName: pendingContractFileName.trim() || undefined
-                    };
-                    onUpdateDeal(updated);
-                    if (viewingDeal && viewingDeal.id === updated.id) {
-                      setViewingDeal(updated);
-                    }
-                    setPendingContractDeal(null);
-                  }}
-                  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 text-white font-bold shadow-xs cursor-pointer"
-                >
-                  Guardar y Firmar
-                </button>
-              </div>
-            </div>
+                  {isBlockedByContract && (
+                    <div className="text-xs font-semibold text-rose-900 bg-rose-50 border border-rose-300 rounded-xl px-3 py-2.5">
+                      ⛔ No puedes firmar esta fecha: el espacio{' '}
+                      <strong>{conflictsForSelected[0].conflictingSpaces.join(', ')}</strong> ya tiene contrato firmado con{' '}
+                      <strong>{conflictsForSelected[0].contractedDeal.companyOrAgency}</strong> ({conflictsForSelected[0].contractedDeal.code}).
+                    </div>
+                  )}
+
+                  {contractUploadError && !isBlockedByContract && (
+                    <div className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                      ⚠️ {contractUploadError}
+                    </div>
+                  )}
+
+                  <div className="space-y-3 text-xs">
+                    <label className="cursor-pointer bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors">
+                      <span>
+                        {isUploadingContract
+                          ? '⏳ Subiendo archivo...'
+                          : pendingContractFileName
+                          ? `✓ ${pendingContractFileName}`
+                          : '📎 Subir PDF o Imagen del Contrato'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="application/pdf,image/*"
+                        disabled={isUploadingContract}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) {
+                            uploadContractFile(f, (url, name) => {
+                              setPendingContractUrl(url);
+                              setPendingContractFileName(name);
+                            });
+                          }
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <div>
+                      <label className="block text-stone-700 font-bold mb-1">
+                        O pega el enlace del contrato
+                      </label>
+                      <input
+                        type="url"
+                        placeholder="https://drive.google.com/..."
+                        value={pendingContractUrl}
+                        onChange={(e) => {
+                          setPendingContractUrl(e.target.value);
+                          if (!e.target.value) setPendingContractFileName('');
+                        }}
+                        className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-stone-200 text-xs">
+                    <button
+                      type="button"
+                      disabled={isBlockedByContract}
+                      onClick={() => finalizeContract(false)}
+                      className="px-3 py-2 rounded-xl text-stone-600 hover:bg-stone-100 disabled:opacity-40 font-semibold cursor-pointer"
+                    >
+                      Mover sin adjuntar
+                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPendingContractDeal(null)}
+                        className="px-3.5 py-2 rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 font-semibold cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isUploadingContract || isBlockedByContract || !pendingContractUrl.trim()}
+                        onClick={() => finalizeContract(true)}
+                        className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 text-white font-bold shadow-xs cursor-pointer"
+                      >
+                        Guardar y Firmar
+                      </button>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

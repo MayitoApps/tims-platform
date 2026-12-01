@@ -1,4 +1,82 @@
-import { MarketingCampaignStatus, HotelDealStage, DealCategory } from './types';
+import { MarketingCampaignStatus, HotelDealStage, DealCategory, HotelDeal, DealDateOption } from './types';
+
+function timeToMinutes(t?: string, fallback = 0): number {
+  if (!t) return fallback;
+  const [h, m] = t.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return fallback;
+  return h * 60 + m;
+}
+
+export function getDealAllDateRanges(deal: HotelDeal): DealDateOption[] {
+  return [
+    {
+      id: 'primary',
+      checkInDate: deal.checkInDate,
+      checkOutDate: deal.checkOutDate,
+      isHourlyEvent: deal.isHourlyEvent,
+      eventStartTime: deal.eventStartTime,
+      eventEndTime: deal.eventEndTime
+    },
+    ...(deal.alternateDates || [])
+  ];
+}
+
+export function doDealDateRangesOverlap(a: DealDateOption, b: DealDateOption): boolean {
+  if (!a.checkInDate || !b.checkInDate) return false;
+  const aOut = a.isHourlyEvent ? a.checkInDate : (a.checkOutDate || a.checkInDate);
+  const bOut = b.isHourlyEvent ? b.checkInDate : (b.checkOutDate || b.checkInDate);
+  const datesOverlap = a.checkInDate <= bOut && aOut >= b.checkInDate;
+  if (!datesOverlap) return false;
+
+  if (a.isHourlyEvent && b.isHourlyEvent && a.checkInDate === b.checkInDate) {
+    const aStart = timeToMinutes(a.eventStartTime, 10 * 60);
+    const aEnd = timeToMinutes(a.eventEndTime, 16 * 60);
+    const bStart = timeToMinutes(b.eventStartTime, 10 * 60);
+    const bEnd = timeToMinutes(b.eventEndTime, 16 * 60);
+    return aStart < bEnd && aEnd > bStart;
+  }
+  return true;
+}
+
+export interface ContractedConflict {
+  contractedDeal: HotelDeal;
+  conflictingSpaces: string[];
+}
+
+export function findContractedConflicts(
+  targetDeal: HotelDeal,
+  allDeals: HotelDeal[],
+  overrideRange?: DealDateOption
+): ContractedConflict[] {
+  const targetRanges = overrideRange ? [overrideRange] : getDealAllDateRanges(targetDeal);
+  const targetSpaces = targetDeal.selectedSpaces || [];
+  if (targetSpaces.length === 0) return [];
+
+  const conflicts: ContractedConflict[] = [];
+  for (const d of allDeals) {
+    if (d.id === targetDeal.id) continue;
+    if (d.hotelName !== targetDeal.hotelName) continue;
+    if (d.stage !== 'contratado') continue;
+
+    const dPrimary: DealDateOption = {
+      id: 'primary',
+      checkInDate: d.checkInDate,
+      checkOutDate: d.checkOutDate,
+      isHourlyEvent: d.isHourlyEvent,
+      eventStartTime: d.eventStartTime,
+      eventEndTime: d.eventEndTime
+    };
+
+    const overlaps = targetRanges.some((r) => doDealDateRangesOverlap(r, dPrimary));
+    if (!overlaps) continue;
+
+    const conflictingSpaces = (d.selectedSpaces || []).filter((sp) => targetSpaces.includes(sp));
+    if (conflictingSpaces.length > 0) {
+      conflicts.push({ contractedDeal: d, conflictingSpaces });
+    }
+  }
+  return conflicts;
+}
 
 export function formatCurrency(amount: number, currency: 'MXN' | 'USD' = 'MXN'): string {
   const formatted = new Intl.NumberFormat('es-MX', {

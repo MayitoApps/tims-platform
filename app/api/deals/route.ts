@@ -49,6 +49,7 @@ export async function GET() {
           invoices: [],
           requirements: [],
           timeline: [],
+          alternateDates: [],
           contractUrl: undefined,
           contractFileName: undefined,
           expediente: undefined
@@ -118,6 +119,7 @@ export async function POST(request: Request) {
       isHourlyEvent: Boolean(raw.isHourlyEvent),
       eventStartTime: raw.eventStartTime || undefined,
       eventEndTime: raw.eventEndTime || undefined,
+      alternateDates: Array.isArray(raw.alternateDates) ? raw.alternateDates : [],
       noRoomsRequired: Boolean(raw.noRoomsRequired),
       assignedRep: resolvedRep,
       assignedEmail: resolvedEmail,
@@ -146,7 +148,7 @@ export async function POST(request: Request) {
         selected_spaces, requested_rooms, stage, total_value, currency,
         deposit_amount, payment_status, payment_due_date,
         room_nights, attendees_count, check_in_date, check_out_date,
-        is_hourly_event, event_start_time, event_end_time, no_rooms_required,
+        is_hourly_event, event_start_time, event_end_time, alternate_dates, no_rooms_required,
         assigned_rep, assigned_email, notes, comments, contact_email, contact_phone,
         requirements, timeline, invoices, contract_url, contract_file_name, expediente, created_at
       ) VALUES (
@@ -158,7 +160,9 @@ export async function POST(request: Request) {
         ${deal.depositAmount || 0}, ${deal.paymentStatus || 'pendiente'}, ${deal.paymentDueDate || null},
         ${deal.roomNights || 0}, ${deal.attendeesCount || 0},
         ${deal.checkInDate}, ${deal.checkOutDate},
-        ${Boolean(deal.isHourlyEvent)}, ${deal.eventStartTime || null}, ${deal.eventEndTime || null}, ${Boolean(deal.noRoomsRequired)},
+        ${Boolean(deal.isHourlyEvent)}, ${deal.eventStartTime || null}, ${deal.eventEndTime || null},
+        ${JSON.stringify(deal.alternateDates || [])}::jsonb,
+        ${Boolean(deal.noRoomsRequired)},
         ${deal.assignedRep},
         ${deal.assignedEmail || null},
         ${deal.notes || ''},
@@ -193,6 +197,7 @@ export async function POST(request: Request) {
         is_hourly_event = EXCLUDED.is_hourly_event,
         event_start_time = EXCLUDED.event_start_time,
         event_end_time = EXCLUDED.event_end_time,
+        alternate_dates = EXCLUDED.alternate_dates,
         no_rooms_required = EXCLUDED.no_rooms_required,
         assigned_rep = EXCLUDED.assigned_rep,
         assigned_email = EXCLUDED.assigned_email,

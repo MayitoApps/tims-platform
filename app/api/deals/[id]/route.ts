@@ -63,6 +63,7 @@ export async function PUT(
           is_hourly_event = CASE WHEN ${updates.isHourlyEvent !== undefined} THEN ${Boolean(updates.isHourlyEvent)} ELSE is_hourly_event END,
           event_start_time = CASE WHEN ${updates.eventStartTime !== undefined} THEN ${updates.eventStartTime || null} ELSE event_start_time END,
           event_end_time = CASE WHEN ${updates.eventEndTime !== undefined} THEN ${updates.eventEndTime || null} ELSE event_end_time END,
+          alternate_dates = COALESCE(${updates.alternateDates ? JSON.stringify(updates.alternateDates) : null}::jsonb, alternate_dates),
           no_rooms_required = CASE WHEN ${updates.noRoomsRequired !== undefined} THEN ${Boolean(updates.noRoomsRequired)} ELSE no_rooms_required END,
           assigned_rep = COALESCE(${updates.assignedRep}, assigned_rep),
           assigned_email = COALESCE(${updates.assignedEmail}, assigned_email),

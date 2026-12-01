@@ -79,6 +79,7 @@ export async function ensureTables(): Promise<boolean> {
     await sql`ALTER TABLE hotel_deals ADD COLUMN IF NOT EXISTS is_hourly_event BOOLEAN DEFAULT FALSE;`;
     await sql`ALTER TABLE hotel_deals ADD COLUMN IF NOT EXISTS event_start_time TEXT;`;
     await sql`ALTER TABLE hotel_deals ADD COLUMN IF NOT EXISTS event_end_time TEXT;`;
+    await sql`ALTER TABLE hotel_deals ADD COLUMN IF NOT EXISTS alternate_dates JSONB DEFAULT '[]'::jsonb;`;
     await sql`ALTER TABLE hotel_deals ADD COLUMN IF NOT EXISTS no_rooms_required BOOLEAN DEFAULT FALSE;`;
 
     // 2. Marketing Tasks Table
@@ -387,6 +388,7 @@ export function mapRowToDeal(row: any): HotelDeal {
     isHourlyEvent: Boolean(row.is_hourly_event),
     eventStartTime: row.event_start_time || undefined,
     eventEndTime: row.event_end_time || undefined,
+    alternateDates: typeof row.alternate_dates === 'string' ? JSON.parse(row.alternate_dates) : (row.alternate_dates || []),
     noRoomsRequired: Boolean(row.no_rooms_required),
     assignedRep: row.assigned_rep,
     assignedEmail: row.assigned_email || undefined,

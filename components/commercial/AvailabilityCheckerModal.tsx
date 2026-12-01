@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { HotelDeal } from '@/lib/types';
+import { HotelDeal, DealDateOption } from '@/lib/types';
 import { HOTEL_PROPERTIES, HOTEL_SPACES } from '@/lib/initial-data';
-import { getLocalDateStr, formatDate } from '@/lib/utils';
+import { getLocalDateStr, formatDate, getDealAllDateRanges } from '@/lib/utils';
 
 interface AvailabilityCheckerModalProps {
   deals: HotelDeal[];
@@ -27,11 +27,11 @@ function toHHMM(mins: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-function computeFreeTimeSlots(hourlyDeals: HotelDeal[]): string[] {
-  const intervals = hourlyDeals
-    .map((d) => ({
-      start: Math.max(DAY_START_MIN, toMinutes(d.eventStartTime, 10 * 60)),
-      end: Math.min(DAY_END_MIN, toMinutes(d.eventEndTime, 16 * 60))
+function computeFreeTimeSlots(hourlyRanges: DealDateOption[]): string[] {
+  const intervals = hourlyRanges
+    .map((r) => ({
+      start: Math.max(DAY_START_MIN, toMinutes(r.eventStartTime, 10 * 60)),
+      end: Math.min(DAY_END_MIN, toMinutes(r.eventEndTime, 16 * 60))
     }))
     .filter((iv) => iv.end > iv.start)
     .sort((a, b) => a.start - b.start);
@@ -81,20 +81,32 @@ export function AvailabilityCheckerModal({
   const hotelSpaces = HOTEL_SPACES[queryHotel] || [];
 
   const spacesStatus = hotelSpaces.map((space) => {
-    const dayDeals = deals.filter((d) => {
-      if (d.hotelName !== queryHotel || d.stage === 'perdido') return false;
-      if (!(d.selectedSpaces || []).includes(space.name)) return false;
-      return d.checkInDate <= queryDate && queryDate <= d.checkOutDate;
-    });
+    const matchingEntries = deals
+      .filter((d) => d.hotelName === queryHotel && d.stage !== 'perdido' && (d.selectedSpaces || []).includes(space.name))
+      .flatMap((d) => {
+        const ranges = d.stage === 'contratado'
+          ? getDealAllDateRanges(d).slice(0, 1)
+          : getDealAllDateRanges(d);
+        return ranges
+          .filter((r) => {
+            const rOut = r.isHourlyEvent ? r.checkInDate : (r.checkOutDate || r.checkInDate);
+            return r.checkInDate <= queryDate && queryDate <= rOut;
+          })
+          .map((r) => ({ deal: d, range: r }));
+      });
 
-    const hasFullDayBlock = dayDeals.some((d) => !d.isHourlyEvent);
+    const contractedEntries = matchingEntries.filter((e) => e.deal.stage === 'contratado');
+    const quotedEntries = matchingEntries.filter((e) => e.deal.stage !== 'contratado');
 
-    if (dayDeals.length === 0) {
+    const hasFullDayBlock = contractedEntries.some((e) => !e.range.isHourlyEvent);
+
+    if (contractedEntries.length === 0) {
       return {
         space,
         status: 'free' as const,
         freeSlots: ['Todo el día (08:00 – 23:00 hrs)'],
-        dayDeals
+        contractedEntries,
+        quotedEntries
       };
     }
 
@@ -103,16 +115,18 @@ export function AvailabilityCheckerModal({
         space,
         status: 'occupied' as const,
         freeSlots: [] as string[],
-        dayDeals
+        contractedEntries,
+        quotedEntries
       };
     }
 
-    const freeSlots = computeFreeTimeSlots(dayDeals);
+    const freeSlots = computeFreeTimeSlots(contractedEntries.map((e) => e.range));
     return {
       space,
       status: freeSlots.length > 0 ? ('partial' as const) : ('occupied' as const),
       freeSlots,
-      dayDeals
+      contractedEntries,
+      quotedEntries
     };
   });
 
@@ -228,7 +242,7 @@ export function AvailabilityCheckerModal({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {spacesStatus.map(({ space, status, freeSlots, dayDeals }) => {
+            {spacesStatus.map(({ space, status, freeSlots, contractedEntries, quotedEntries }) => {
               const isSelectable = status !== 'occupied';
               const isChecked = checkedSpaces.includes(space.name);
 
@@ -291,15 +305,30 @@ export function AvailabilityCheckerModal({
                     </div>
                   )}
 
-                  {dayDeals.length > 0 && (
-                    <div className="ml-5 p-2 rounded-lg bg-stone-100/80 border border-stone-200 text-[10px] text-stone-700 space-y-0.5">
-                      <div className="font-bold text-stone-800">Reservas en esta fecha:</div>
-                      {dayDeals.map((d) => (
-                        <div key={d.id} className="font-mono text-[10px] text-rose-800">
+                  {contractedEntries.length > 0 && (
+                    <div className="ml-5 p-2 rounded-lg bg-rose-100/70 border border-rose-200 text-[10px] text-rose-900 space-y-0.5">
+                      <div className="font-bold text-rose-950">Bloqueado (Contrato Firmado):</div>
+                      {contractedEntries.map(({ deal: d, range: r }, idx) => (
+                        <div key={`${d.id}-${idx}`} className="font-mono text-[10px] text-rose-800">
                           • {d.companyOrAgency} (
-                          {d.isHourlyEvent
-                            ? `${d.eventStartTime || '10:00'}–${d.eventEndTime || '16:00'} hrs`
-                            : `${d.checkInDate} al ${d.checkOutDate}`}
+                          {r.isHourlyEvent
+                            ? `${r.eventStartTime || '10:00'}–${r.eventEndTime || '16:00'} hrs`
+                            : `${r.checkInDate} al ${r.checkOutDate}`}
+                          )
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {quotedEntries.length > 0 && (
+                    <div className="ml-5 p-2 rounded-lg bg-amber-50/80 border border-amber-200 text-[10px] text-amber-900 space-y-0.5">
+                      <div className="font-bold text-amber-950">En cotización (sin contrato aún):</div>
+                      {quotedEntries.map(({ deal: d, range: r }, idx) => (
+                        <div key={`${d.id}-q-${idx}`} className="font-mono text-[10px] text-amber-800">
+                          • {d.companyOrAgency} (
+                          {r.isHourlyEvent
+                            ? `${r.eventStartTime || '10:00'}–${r.eventEndTime || '16:00'} hrs`
+                            : `${r.checkInDate} al ${r.checkOutDate}`}
                           )
                         </div>
                       ))}

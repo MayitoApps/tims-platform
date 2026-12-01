@@ -544,6 +544,15 @@ export interface DealRequirement {
   createdAt?: string;
 }
 
+export interface DealDateOption {
+  id: string;
+  checkInDate: string;
+  checkOutDate: string;
+  isHourlyEvent?: boolean;
+  eventStartTime?: string;
+  eventEndTime?: string;
+}
+
 export interface DealTimelineItem {
   id: string;
   activity: string;
@@ -606,6 +615,7 @@ export interface HotelDeal {
   isHourlyEvent?: boolean; // Evento de solo unas horas (mismo día)
   eventStartTime?: string; // Hora inicio si es evento por horas
   eventEndTime?: string; // Hora fin si es evento por horas
+  alternateDates?: DealDateOption[]; // Fechas alternativas cotizadas para el mismo evento
   noRoomsRequired?: boolean; // Evento sin habitaciones requeridas
   assignedRep: string;
   assignedEmail?: string;
