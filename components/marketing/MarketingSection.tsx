@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   MarketingCampaign,
   ContentPublication,
@@ -114,6 +114,8 @@ export function MarketingSection({
 
   // Tabs inside view modals (Detalles vs Comentarios)
   const [taskModalTab, setTaskModalTab] = useState<'detalles' | 'comentarios'>('detalles');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const mktColRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [taskCommentText, setTaskCommentText] = useState('');
   const [campaignModalTab, setCampaignModalTab] = useState<'detalles' | 'comentarios'>('detalles');
   const [campaignCommentText, setCampaignCommentText] = useState('');
@@ -885,15 +887,34 @@ export function MarketingSection({
 
       {/* Hotel Filter & Action Bar (except in Calendar view) */}
       {subView !== 'calendario' && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
-          <div className="flex items-center gap-2">
+        <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-stone-200 shadow-2xs space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center justify-between gap-2 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              className="min-h-[44px] px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 text-xs font-bold flex items-center gap-2 cursor-pointer"
+            >
+              <span>🏨 Filtrar propiedad</span>
+              {selectedHotelFilter !== 'all' && <span className="w-2 h-2 rounded-full bg-purple-600" />}
+            </button>
+            {subView === 'tablero' && (
+              <button
+                onClick={() => setIsTaskModalOpen(true)}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>+ Requerimiento</span>
+              </button>
+            )}
+          </div>
+
+          <div className={`${mobileFiltersOpen ? 'flex' : 'hidden'} sm:flex items-center gap-2`}>
             <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">
               Hotel:
             </span>
             <select
               value={selectedHotelFilter}
               onChange={(e) => setSelectedHotelFilter(e.target.value)}
-              className="text-xs bg-stone-50 border border-stone-200 rounded-lg px-3 py-1.5 text-stone-800 font-semibold focus:ring-2 focus:ring-purple-500 focus:outline-none"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 text-xs bg-stone-50 border border-stone-200 rounded-lg px-3 py-1.5 text-stone-800 font-semibold focus:ring-2 focus:ring-purple-500 focus:outline-none"
             >
               <option value="all">Todas las Propiedades / Lugares</option>
               {MARKETING_REQUIREMENT_TARGETS.map((h) => (
@@ -904,7 +925,7 @@ export function MarketingSection({
             </select>
           </div>
 
-          <div>
+          <div className={subView === 'tablero' ? 'hidden sm:block' : ''}>
             {subView === 'tablero' && (
               <button
                 onClick={() => setIsTaskModalOpen(true)}
@@ -917,7 +938,7 @@ export function MarketingSection({
             {subView === 'campanas' && (
               <button
                 onClick={() => setIsCampaignModalOpen(true)}
-                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>+ Nueva Campaña Hotelera</span>
               </button>
@@ -955,11 +976,38 @@ export function MarketingSection({
             </div>
           </div>
 
+          {/* Mobile Quick-Jump Column Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 md:hidden">
+            {MARKETING_STAGES.map((col) => {
+              const count = col.id === 'aprobado' ? completedHistoryTasks.length : activeBoardTasks.filter((t) => t.stage === col.id).length;
+              return (
+                <button
+                  key={`jump-mkt-${col.id}`}
+                  type="button"
+                  onClick={() => {
+                    mktColRefs.current[col.id]?.scrollIntoView({
+                      behavior: 'smooth',
+                      inline: 'center',
+                      block: 'nearest'
+                    });
+                  }}
+                  className="min-h-[44px] px-3.5 py-2 rounded-full border border-stone-200 bg-white text-stone-800 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs active:scale-95 transition-transform cursor-pointer"
+                >
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${col.colorDot}`} />
+                  <span>{col.title}</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-mono">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <div
             className={
               boardLayout === 'fit'
-                ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 pb-4 pt-1'
-                : 'flex gap-3.5 overflow-x-auto pb-4 pt-1'
+                ? 'mobile-kanban-track md:grid md:grid-cols-2 xl:grid-cols-4 md:gap-3.5 md:pb-4 md:pt-1'
+                : 'mobile-kanban-track md:flex md:gap-3.5 md:overflow-x-auto md:pb-4 md:pt-1'
             }
           >
             {MARKETING_STAGES.map((col) => {
@@ -969,6 +1017,9 @@ export function MarketingSection({
               return (
                 <div
                   key={col.id}
+                  ref={(el) => {
+                    mktColRefs.current[col.id] = el;
+                  }}
                   onDragOver={(e) => {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'move';
@@ -987,8 +1038,8 @@ export function MarketingSection({
                     }
                     setDraggedTaskId(null);
                   }}
-                  className={`flex flex-col rounded-2xl p-3 border transition-all min-h-[460px] ${
-                    boardLayout === 'scroll' ? 'w-80 shrink-0' : 'w-full'
+                  className={`mobile-kanban-col flex flex-col rounded-2xl p-3 border transition-all md:min-h-[460px] ${
+                    boardLayout === 'scroll' ? 'md:w-80 md:shrink-0' : 'md:w-full'
                   } ${
                     isOver
                       ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-300'
@@ -1009,7 +1060,7 @@ export function MarketingSection({
                   </div>
 
                   {/* Tasks in stage */}
-                  <div className="space-y-2 flex-1">
+                  <div className="space-y-2 flex-1 mobile-kanban-col-scroll">
                     {col.id === 'aprobado' ? (
                       <div className="h-44 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/60 flex flex-col items-center justify-center text-center p-4 gap-2.5">
                         <span className="text-2xl">🗂️</span>
@@ -1121,7 +1172,7 @@ export function MarketingSection({
                                 <span className="text-[9px] text-stone-500 font-medium">
                                   📅 {formatDate(task.dueDate)}
                                 </span>
-                                <div className="flex items-center gap-0.5">
+                                <div className="hidden md:flex items-center gap-0.5">
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation();
@@ -1146,6 +1197,21 @@ export function MarketingSection({
                                   </button>
                                 </div>
                               </div>
+                            </div>
+                            {/* Mobile Thumb-Friendly Stage Mover */}
+                            <div className="pt-1.5 mt-1 border-t border-stone-100 md:hidden" onClick={(e) => e.stopPropagation()}>
+                              <select
+                                aria-label="Mover requerimiento de etapa"
+                                value={task.stage}
+                                onChange={(e) => onUpdateMarketingTaskStage(task.id, e.target.value as MarketingTaskStage)}
+                                className="w-full min-h-[44px] px-2.5 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-bold text-stone-700"
+                              >
+                                {MARKETING_STAGES.map((st) => (
+                                  <option key={st.id} value={st.id}>
+                                    Mover a: {st.title}
+                                  </option>
+                                ))}
+                              </select>
                             </div>
                           </div>
                         );
@@ -1548,8 +1614,8 @@ export function MarketingSection({
 
       {/* MODAL: NUEVA CAMPAÑA */}
       {isCampaignModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-lg p-6 sm:p-8 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-lg p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[94dvh] sm:max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <h3 className="font-editorial text-2xl font-bold text-stone-900">
                 Nueva Campaña de Marketing Hotelero
@@ -1870,8 +1936,8 @@ export function MarketingSection({
       )}
       {/* MODAL: NUEVO REQUERIMIENTO DE MARKETING */}
       {isTaskModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-6 sm:p-8 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <div>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold border border-purple-200 mb-1">
@@ -2118,8 +2184,8 @@ export function MarketingSection({
 
       {/* MODAL: EDITAR REQUERIMIENTO DE MARKETING */}
       {isEditTaskModalOpen && editingTask && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-6 sm:p-8 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-bold text-purple-800 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
@@ -2989,8 +3055,8 @@ export function MarketingSection({
       {/* MODAL 1: VER TAREA / REQUERIMIENTO CREATIVO EN GRANDE                     */}
       {/* ========================================================================= */}
       {viewingTask && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-6 sm:p-8 space-y-5 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-stone-200 pb-3">
               <div className="space-y-1">
@@ -3374,8 +3440,8 @@ export function MarketingSection({
       {/* MODAL 2: VER CAMPAÑA COMPLETA EN GRANDE                                   */}
       {/* ========================================================================= */}
       {viewingCampaign && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-6 sm:p-8 space-y-5 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-stone-200 pb-3">
               <div className="space-y-1">
@@ -3824,8 +3890,8 @@ export function MarketingSection({
       {/* MODAL 4: VER BRIEF CREATIVO EN GRANDE                                    */}
       {/* ========================================================================= */}
       {viewingBrief && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-6 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
             <div className="flex items-start justify-between border-b border-stone-200 pb-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">

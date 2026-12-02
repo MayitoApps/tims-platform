@@ -31,11 +31,11 @@ export function Navbar({
   const userIsAdmin = isUserAdmin(currentUser);
 
   return (
-    <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-stone-200 px-4 sm:px-8 py-3 transition-colors shadow-2xs">
-      <div className="max-w-[1720px] mx-auto flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200 px-3 sm:px-8 py-2.5 sm:py-3 pt-[max(0.625rem,env(safe-area-inset-top))] transition-colors shadow-2xs">
+      <div className="max-w-[1720px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-4">
         
-        {/* Brand & Section Switcher */}
-        <div className="flex items-center gap-4 sm:gap-8">
+        {/* Top Row on Mobile: Brand + Right Actions */}
+        <div className="flex items-center justify-between gap-3 md:gap-8 w-full md:w-auto">
           <div className="flex items-center gap-2">
             <span className="font-editorial text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
               TIMS
@@ -45,8 +45,42 @@ export function Navbar({
             </span>
           </div>
 
-          {/* Master Section Switcher (Filtrado según permisos del usuario) */}
-          <div className="flex items-center p-1 rounded-xl bg-stone-100 border border-stone-200 text-xs font-semibold">
+          {/* Mobile quick actions (Bell + Profile/Logout) */}
+          <div className="flex items-center gap-2 md:hidden">
+            <UpcomingEventsNotification
+              deals={deals}
+              currentUser={currentUser}
+              notifications={notifications}
+              onSelectEvent={(deal) => {
+                if (onSelectDeal) {
+                  onSelectDeal(deal);
+                }
+              }}
+              onSelectNotification={onSelectNotification}
+              onMarkAllAsRead={onMarkAllAsRead}
+            />
+            {currentUser.avatar ? (
+              <img
+                src={currentUser.avatar}
+                alt={currentUser.name}
+                className="w-9 h-9 rounded-full border border-stone-300 object-cover"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-linear-to-br from-slate-900 to-stone-700 text-white flex items-center justify-center text-xs font-bold font-serif shadow-xs">
+                {currentUser.initials}
+              </div>
+            )}
+            <button
+              onClick={onLogout}
+              title="Cerrar Sesión"
+              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
+            >
+              Salir
+            </button>
+          </div>
+
+          {/* Master Section Switcher (Desktop inline) */}
+          <div className="hidden md:flex items-center p-1 rounded-xl bg-stone-100 border border-stone-200 text-xs font-semibold">
             {allowedModules.includes('marketing') && (
               <button
                 onClick={() => onSectionChange('marketing')}
@@ -86,8 +120,51 @@ export function Navbar({
           </div>
         </div>
 
-        {/* Realtime DB status, Notifications & User Profile */}
-        <div className="flex items-center gap-3 sm:gap-4">
+        {/* Mobile Section Switcher (Thumb-friendly 44px+) */}
+        <div className="flex md:hidden items-center gap-1 p-1 rounded-xl bg-stone-100 border border-stone-200 text-xs font-semibold w-full overflow-x-auto">
+          {allowedModules.includes('marketing') && (
+            <button
+              onClick={() => onSectionChange('marketing')}
+              className={`flex-1 min-h-[44px] flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                activeSection === 'marketing'
+                  ? 'bg-linear-to-r from-rose-600 to-indigo-600 text-white shadow-xs font-bold'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <span>🎨</span>
+              <span>Marketing</span>
+            </button>
+          )}
+          {allowedModules.includes('commercial') && (
+            <button
+              onClick={() => onSectionChange('commercial')}
+              className={`flex-1 min-h-[44px] flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                activeSection === 'commercial'
+                  ? 'bg-linear-to-r from-emerald-700 to-teal-800 text-white shadow-xs font-bold'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <span>🏨</span>
+              <span>Comercial</span>
+            </button>
+          )}
+          {allowedModules.includes('sales') && (
+            <button
+              onClick={() => onSectionChange('sales')}
+              className={`flex-1 min-h-[44px] flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                activeSection === 'sales'
+                  ? 'bg-linear-to-r from-blue-700 to-indigo-800 text-white shadow-xs font-bold'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <span>💼</span>
+              <span>Ventas</span>
+            </button>
+          )}
+        </div>
+
+        {/* Desktop Realtime DB status, Notifications & User Profile */}
+        <div className="hidden md:flex items-center gap-3 sm:gap-4">
           <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 font-medium">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
             <span>En línea</span>

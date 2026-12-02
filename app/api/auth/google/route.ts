@@ -1,5 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+function resolveAllowedHost(rawHost: string | null): string {
+  const clean = (rawHost || '').toLowerCase().trim();
+  if (
+    clean === 'localhost:3000' ||
+    clean === 'localhost:3001' ||
+    clean === '127.0.0.1:3000' ||
+    clean === '127.0.0.1:3001' ||
+    clean === 'tims-platform-tau.vercel.app' ||
+    (process.env.VERCEL_URL && clean === process.env.VERCEL_URL.toLowerCase()) ||
+    /^[a-z0-9-]+\.vercel\.app$/.test(clean)
+  ) {
+    return clean;
+  }
+  return 'tims-platform-tau.vercel.app';
+}
+
 export async function GET(request: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) {
@@ -9,9 +25,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Derive redirect URI dynamically based on current host or environment
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || 'tims-platform-tau.vercel.app';
-  const protocol = host.includes('localhost') ? 'http' : 'https';
+  // Derive redirect URI safely from allowlisted host
+  const host = resolveAllowedHost(request.headers.get('x-forwarded-host') || request.headers.get('host'));
+  const protocol = host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https';
   const redirectUri = `${protocol}://${host}/api/auth/callback/google`;
 
   const state = crypto.randomUUID();

@@ -466,6 +466,7 @@ export type DealCategory =
   | 'empresarial'          // Eventos y convenios corporativos
   | 'otam'                 // OTAM Experiencias / Eventos
   | 'social'               // Bodas, aniversarios y reuniones sociales
+  | 'religioso'            // Eventos y ceremonias religiosas
   | 'individual'           // Huéspedes individuales / estancias particulares
   | 'grupos_convenciones'  // Compatibilidad legacy
   | 'bodas_sociales'       // Compatibilidad legacy

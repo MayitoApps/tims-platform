@@ -14,12 +14,60 @@
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Mobile-First UX: Evitar auto-zoom en iOS, snap horizontal en tableros Kanban y bottom-sheets */
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  .mobile-kanban-track {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 12px;
+    gap: 12px !important;
+    padding-bottom: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-kanban-col {
+    flex: 0 0 87vw !important;
+    min-width: 87vw !important;
+    max-width: 87vw !important;
+    scroll-snap-align: center;
+    max-height: calc(100dvh - 230px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mobile-kanban-col-scroll {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tap-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 .font-editorial {

@@ -365,6 +365,8 @@ export function getDealCategoryLabel(category: DealCategory | string): { label: 
     case 'social':
     case 'bodas_sociales':
       return { label: 'Social', badge: 'bg-rose-50 text-rose-800 border-rose-200' };
+    case 'religioso':
+      return { label: 'Religioso', badge: 'bg-violet-50 text-violet-800 border-violet-200' };
     case 'individual':
     case 'agencias_viaje':
       return { label: 'Individual', badge: 'bg-amber-50 text-amber-800 border-amber-200' };

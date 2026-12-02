@@ -1,14 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSessionCookie } from '@/lib/auth';
 
+function resolveAllowedHost(rawHost: string | null): string {
+  const clean = (rawHost || '').toLowerCase().trim();
+  if (
+    clean === 'localhost:3000' ||
+    clean === 'localhost:3001' ||
+    clean === '127.0.0.1:3000' ||
+    clean === '127.0.0.1:3001' ||
+    clean === 'tims-platform-tau.vercel.app' ||
+    (process.env.VERCEL_URL && clean === process.env.VERCEL_URL.toLowerCase()) ||
+    /^[a-z0-9-]+\.vercel\.app$/.test(clean)
+  ) {
+    return clean;
+  }
+  return 'tims-platform-tau.vercel.app';
+}
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const code = searchParams.get('code');
   const error = searchParams.get('error');
   const state = searchParams.get('state');
 
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || 'tims-platform-tau.vercel.app';
-  const protocol = host.includes('localhost') ? 'http' : 'https';
+  const host = resolveAllowedHost(request.headers.get('x-forwarded-host') || request.headers.get('host'));
+  const protocol = host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https';
   const baseUrl = `${protocol}://${host}`;
   const redirectUri = `${baseUrl}/api/auth/callback/google`;
 

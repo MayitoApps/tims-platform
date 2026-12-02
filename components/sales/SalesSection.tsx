@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   SalesActivity,
   SalesActivityType,
@@ -69,6 +69,8 @@ export function SalesSection({
 
   // Filter by executive (solo disponible para administradores)
   const [selectedExecutiveFilter, setSelectedExecutiveFilter] = useState<string>('all');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const salesColRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   // Executives list: 6 ejecutivos oficiales de Ventas (enriquecidos con avatar de Google si ya ingresaron).
   // Si el usuario NO es administrador, únicamente ve su propia tarjeta.
@@ -736,76 +738,126 @@ export function SalesSection({
 
         {/* Sub-bar inside Tablero: Filtros de Categorías & Ejecutivos */}
         {activeTab === 'tablero' && (
-          <div className="pt-3 border-t border-stone-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            {/* Categorías (Pestañas de tareas) */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
+          <div className="pt-3 border-t border-stone-100 space-y-3">
+            {/* Mobile collapsible filter trigger */}
+            <div className="flex items-center justify-between gap-2 md:hidden">
               <button
-                onClick={() => setSelectedCategory('all')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  selectedCategory === 'all'
-                    ? 'bg-stone-900 text-white shadow-xs'
-                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                }`}
+                type="button"
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 text-xs font-bold flex items-center gap-2 cursor-pointer"
               >
-                Todas las Tareas
+                <span>⚙️ Filtros y categoría</span>
+                {(selectedCategory !== 'all' || selectedExecutiveFilter !== 'all') && (
+                  <span className="w-2 h-2 rounded-full bg-blue-600" />
+                )}
               </button>
-
-              {SALES_TASK_CATEGORIES.map((cat) => {
-                const isSelected = selectedCategory === cat.type;
-                return (
-                  <button
-                    key={cat.type}
-                    onClick={() => setSelectedCategory(cat.type)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all cursor-pointer border ${
-                      isSelected
-                        ? 'bg-blue-800 text-white border-blue-900 shadow-xs'
-                        : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
-                    }`}
-                  >
-                    <span>{cat.icon}</span>
-                    <span>{cat.shortTitle}</span>
-                  </button>
-                );
-              })}
+              <span className="text-[11px] font-bold text-stone-500">
+                {selectedCategory === 'all'
+                  ? '4 columnas'
+                  : SALES_TASK_CATEGORIES.find((c) => c.type === selectedCategory)?.shortTitle}
+              </span>
             </div>
 
-            {/* Filtro por Ejecutivo (solo administradores) o insignia de perfil personal */}
-            {isCurrentUserAdmin ? (
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">
-                  Ejecutivo:
-                </span>
-                <select
-                  value={selectedExecutiveFilter}
-                  onChange={(e) => setSelectedExecutiveFilter(e.target.value)}
-                  className="bg-stone-50 border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            <div className={`${mobileFiltersOpen ? 'flex' : 'hidden'} md:flex flex-col lg:flex-row lg:items-center justify-between gap-3`}>
+              {/* Categorías (Pestañas de tareas) */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
+                <button
+                  onClick={() => setSelectedCategory('all')}
+                  className={`min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    selectedCategory === 'all'
+                      ? 'bg-stone-900 text-white shadow-xs'
+                      : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                  }`}
                 >
-                  <option value="all">Todos los Ejecutivos ({executivesList.length})</option>
-                  {executivesList.map((exec) => (
-                    <option key={exec.id} value={exec.name}>
-                      {exec.name}
-                    </option>
-                  ))}
-                </select>
+                  Todas las Tareas
+                </button>
+
+                {SALES_TASK_CATEGORIES.map((cat) => {
+                  const isSelected = selectedCategory === cat.type;
+                  return (
+                    <button
+                      key={cat.type}
+                      onClick={() => setSelectedCategory(cat.type)}
+                      className={`min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all cursor-pointer border ${
+                        isSelected
+                          ? 'bg-blue-800 text-white border-blue-900 shadow-xs'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      <span>{cat.icon}</span>
+                      <span>{cat.shortTitle}</span>
+                    </button>
+                  );
+                })}
               </div>
-            ) : (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px] font-bold shrink-0">
-                <span>👤</span>
-                <span>Mi Perfil: {currentUser?.name}</span>
-              </div>
-            )}
+
+              {/* Filtro por Ejecutivo (solo administradores) o insignia de perfil personal */}
+              {isCurrentUserAdmin ? (
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">
+                    Ejecutivo:
+                  </span>
+                  <select
+                    value={selectedExecutiveFilter}
+                    onChange={(e) => setSelectedExecutiveFilter(e.target.value)}
+                    className="min-h-[44px] md:min-h-0 bg-stone-50 border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  >
+                    <option value="all">Todos los Ejecutivos ({executivesList.length})</option>
+                    {executivesList.map((exec) => (
+                      <option key={exec.id} value={exec.name}>
+                        {exec.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px] font-bold shrink-0">
+                  <span>👤</span>
+                  <span>Mi Perfil: {currentUser?.name}</span>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
 
       {/* VIEW 1: TABLERO KANBAN DE TAREAS Y ACTIVIDADES */}
       {activeTab === 'tablero' && (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
+          {/* Mobile Quick-Jump Column Pills */}
+          {selectedCategory === 'all' && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 md:hidden">
+              {SALES_TASK_CATEGORIES.map((category) => {
+                const count = visibleActivities.filter((a) => a.type === category.type).length;
+                return (
+                  <button
+                    key={`jump-${category.type}`}
+                    type="button"
+                    onClick={() => {
+                      salesColRefs.current[category.type]?.scrollIntoView({
+                        behavior: 'smooth',
+                        inline: 'center',
+                        block: 'nearest'
+                      });
+                    }}
+                    className="min-h-[44px] px-3.5 py-2 rounded-full border border-stone-200 bg-white text-stone-800 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs active:scale-95 transition-transform cursor-pointer"
+                  >
+                    <span>{category.icon}</span>
+                    <span>{category.shortTitle}</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-mono">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Columnas Kanban por Categoría de Tarea */}
           <div
             className={
               selectedCategory === 'all'
-                ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'
+                ? 'mobile-kanban-track md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 md:gap-4'
                 : 'grid grid-cols-1 max-w-2xl gap-4'
             }
           >
@@ -814,7 +866,12 @@ export function SalesSection({
                 return (
                   <div
                     key={category.type}
-                    className="bg-white border border-stone-200 rounded-3xl p-4 flex flex-col shadow-xs space-y-3"
+                    ref={(el) => {
+                      salesColRefs.current[category.type] = el;
+                    }}
+                    className={`bg-white border border-stone-200 rounded-3xl p-4 flex flex-col shadow-xs space-y-3 ${
+                      selectedCategory === 'all' ? 'mobile-kanban-col' : ''
+                    }`}
                   >
                     {/* Header de la Columna / Tarea */}
                     <div className="border-b border-stone-100 pb-2.5 space-y-1">
@@ -833,7 +890,7 @@ export function SalesSection({
                     </div>
 
                     {/* Tarjetas Precargadas por Cada Ejecutivo */}
-                    <div className="space-y-2.5 flex-1">
+                    <div className="space-y-2.5 flex-1 mobile-kanban-col-scroll">
                       {executivesList
                         .filter(
                           (exec) =>
@@ -1309,8 +1366,8 @@ export function SalesSection({
 
       {/* MODAL DETALLADO DE EJECUTIVO & TAREA (AL HACER CLIC EN SU TARJETA) */}
       {activeModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-6 sm:p-8 space-y-5 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
             {/* Encabezado del modal */}
             {(() => {
               const categoryDef = SALES_TASK_CATEGORIES.find((c) => c.type === activeModal.categoryType)!;

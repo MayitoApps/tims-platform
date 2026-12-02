@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   HotelDeal,
   HotelDealStage,
@@ -125,6 +125,8 @@ export function CommercialSection({
   const [draggedDealId, setDraggedDealId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<HotelDealStage | null>(null);
   const [boardLayout, setBoardLayout] = useState<'fit' | 'scroll'>('fit');
+  const dealColRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const taskColRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   // Commercial Tasks States
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
@@ -1385,7 +1387,34 @@ export function CommercialSection({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+          {/* Mobile Quick-Jump Column Pills for Commercial Tasks */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 md:hidden">
+            {COMMERCIAL_TASK_STAGES.map((col) => {
+              const count = filteredTasks.filter((t: CommercialTask) => t.stage === col.id).length;
+              return (
+                <button
+                  key={`jump-task-${col.id}`}
+                  type="button"
+                  onClick={() => {
+                    taskColRefs.current[col.id]?.scrollIntoView({
+                      behavior: 'smooth',
+                      inline: 'center',
+                      block: 'nearest'
+                    });
+                  }}
+                  className="min-h-[44px] px-3.5 py-2 rounded-full border border-stone-200 bg-white text-stone-800 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs active:scale-95 transition-transform cursor-pointer"
+                >
+                  <span>{col.icon}</span>
+                  <span>{col.title}</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-mono">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mobile-kanban-track md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-4 items-start">
             {COMMERCIAL_TASK_STAGES.map((col) => {
               const colTasks = filteredTasks.filter((t: CommercialTask) => t.stage === col.id);
               const isOver = dragOverTaskStage === col.id;
@@ -1393,6 +1422,9 @@ export function CommercialSection({
               return (
                 <div
                   key={col.id}
+                  ref={(el) => {
+                    taskColRefs.current[col.id] = el;
+                  }}
                   onDragOver={(e) => {
                     e.preventDefault();
                     setDragOverTaskStage(col.id);
@@ -1407,7 +1439,7 @@ export function CommercialSection({
                     setDraggedTaskId(null);
                     setDragOverTaskStage(null);
                   }}
-                  className={`rounded-2xl border transition-all p-3.5 flex flex-col min-h-[500px] ${isOver
+                  className={`mobile-kanban-col rounded-2xl border transition-all p-3.5 flex flex-col md:min-h-[500px] ${isOver
                     ? 'bg-emerald-50/80 border-emerald-400 ring-2 ring-emerald-300'
                     : 'bg-stone-50/80 border-stone-200'
                     }`}
@@ -1438,7 +1470,7 @@ export function CommercialSection({
                   </div>
 
                   {/* Tasks List */}
-                  <div className="space-y-2.5 flex-1 overflow-y-auto">
+                  <div className="space-y-2.5 flex-1 mobile-kanban-col-scroll">
                     {colTasks.length === 0 ? (
                       <div className="h-32 border-2 border-dashed border-stone-200 rounded-xl flex items-center justify-center text-stone-400 text-xs">
                         Sin tareas en esta fase
@@ -1517,6 +1549,20 @@ export function CommercialSection({
                                 💬 {(task.comments || []).length} {task.comments?.length === 1 ? 'nota' : 'notas'}
                               </span>
                               <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                {onUpdateCommercialTaskStage && (
+                                  <select
+                                    aria-label="Mover tarea de fase"
+                                    value={task.stage}
+                                    onChange={(e) => onUpdateCommercialTaskStage(task.id, e.target.value as CommercialTaskStage)}
+                                    className="md:hidden min-h-[44px] px-2.5 py-1 rounded-xl border border-stone-200 bg-stone-50 text-xs font-bold text-stone-700"
+                                  >
+                                    {COMMERCIAL_TASK_STAGES.map((st) => (
+                                      <option key={st.id} value={st.id}>
+                                        Mover a: {st.title}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
                                 {col.id !== 'solicitud' && (
                                   <button
                                     onClick={() => {
@@ -1525,7 +1571,7 @@ export function CommercialSection({
                                           col.id === 'terminada' ? 'en_proceso' : 'solicitud';
                                       onUpdateCommercialTaskStage && onUpdateCommercialTaskStage(task.id, prevStage);
                                     }}
-                                    className="px-1.5 py-0.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded text-[9px] font-bold cursor-pointer"
+                                    className="hidden md:inline-flex px-1.5 py-0.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded text-[9px] font-bold cursor-pointer"
                                     title="Mover a fase previa"
                                   >
                                     ◀
@@ -1539,7 +1585,7 @@ export function CommercialSection({
                                           col.id === 'en_proceso' ? 'terminada' : 'terminada';
                                       onUpdateCommercialTaskStage && onUpdateCommercialTaskStage(task.id, nextStage);
                                     }}
-                                    className="px-1.5 py-0.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded text-[9px] font-bold cursor-pointer"
+                                    className="hidden md:inline-flex px-1.5 py-0.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded text-[9px] font-bold cursor-pointer"
                                     title="Avanzar de fase"
                                   >
                                     ▶
@@ -1572,7 +1618,7 @@ export function CommercialSection({
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 self-end sm:self-auto bg-stone-100 p-1 rounded-xl border border-stone-200 text-xs">
+            <div className="hidden md:flex items-center gap-1.5 self-end sm:self-auto bg-stone-100 p-1 rounded-xl border border-stone-200 text-xs">
               <button
                 onClick={() => setBoardLayout('fit')}
                 className={`px-3 py-1 rounded-lg font-semibold transition-all ${boardLayout === 'fit'
@@ -1594,11 +1640,38 @@ export function CommercialSection({
             </div>
           </div>
 
+          {/* Mobile Quick-Jump Column Pills for Pipeline */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 md:hidden">
+            {STAGES.map((col) => {
+              const count = filteredDeals.filter((d) => d.stage === col.id).length;
+              return (
+                <button
+                  key={`jump-deal-${col.id}`}
+                  type="button"
+                  onClick={() => {
+                    dealColRefs.current[col.id]?.scrollIntoView({
+                      behavior: 'smooth',
+                      inline: 'center',
+                      block: 'nearest'
+                    });
+                  }}
+                  className="min-h-[44px] px-3.5 py-2 rounded-full border border-stone-200 bg-white text-stone-800 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs active:scale-95 transition-transform cursor-pointer"
+                >
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${col.colorDot}`} />
+                  <span>{col.title}</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-mono">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <div
             className={
               boardLayout === 'fit'
-                ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3.5 pb-4 pt-1'
-                : 'flex gap-3.5 overflow-x-auto pb-4 pt-1'
+                ? 'mobile-kanban-track md:grid md:grid-cols-2 xl:grid-cols-5 md:gap-3.5 md:pb-4 md:pt-1'
+                : 'mobile-kanban-track md:flex md:gap-3.5 md:overflow-x-auto md:pb-4 md:pt-1'
             }
           >
             {STAGES.map((col) => {
@@ -1608,6 +1681,9 @@ export function CommercialSection({
               return (
                 <div
                   key={col.id}
+                  ref={(el) => {
+                    dealColRefs.current[col.id] = el;
+                  }}
                   onDragOver={(e) => {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'move';
@@ -1626,7 +1702,7 @@ export function CommercialSection({
                     setDraggedDealId(null);
                     setDragOverStage(null);
                   }}
-                  className={`transition-all duration-200 rounded-2xl p-3 flex flex-col min-h-[500px] max-h-[82vh] border ${boardLayout === 'scroll' ? 'w-80 shrink-0' : 'w-full'
+                  className={`mobile-kanban-col transition-all duration-200 rounded-2xl p-3 flex flex-col md:min-h-[500px] md:max-h-[82vh] border ${boardLayout === 'scroll' ? 'md:w-80 md:shrink-0' : 'md:w-full'
                     } ${isOver
                       ? 'bg-emerald-50/90 border-emerald-400 ring-2 ring-emerald-400/60 shadow-md'
                       : 'bg-stone-100/70 border-stone-200'
@@ -1644,7 +1720,7 @@ export function CommercialSection({
                     </span>
                   </div>
 
-                  <div className="space-y-2.5 overflow-y-auto flex-1 pr-0.5">
+                  <div className="space-y-2.5 mobile-kanban-col-scroll flex-1 pr-0.5">
                     {columnDeals.map((deal) => {
                       const isBeingDragged = draggedDealId === deal.id;
                       const hasContractConflict =
@@ -1687,6 +1763,20 @@ export function CommercialSection({
                               ⚠️ Espacio ya contratado
                             </div>
                           )}
+                          <div className="pt-1.5 mt-1 border-t border-stone-100 md:hidden" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              aria-label="Mover evento de etapa"
+                              value={deal.stage}
+                              onChange={(e) => requestStageChange(deal, e.target.value as HotelDealStage)}
+                              className="w-full min-h-[44px] px-2.5 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-xs font-bold text-stone-700"
+                            >
+                              {STAGES.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  Mover a: {s.title}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
                         </div>
                       );
                     })}
@@ -1886,8 +1976,8 @@ export function CommercialSection({
 
       {/* MODAL: NUEVA COTIZACIÓN / RFP CON PREVENCIÓN DE CONFLICTO DE FECHAS */}
       {isDealModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-6 sm:p-8 space-y-5 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <div>
                 <h3 className="font-editorial text-2xl font-bold text-stone-900">
@@ -2143,6 +2233,7 @@ export function CommercialSection({
                     <option value="empresarial">Empresarial</option>
                     <option value="otam">OTAM / Experiencias</option>
                     <option value="social">Social</option>
+                    <option value="religioso">Religioso</option>
                     <option value="individual">Individual</option>
                   </select>
                 </div>
@@ -2695,8 +2786,8 @@ export function CommercialSection({
       )}
       {/* MODAL: EDITAR EVENTO / COTIZACIÓN */}
       {isEditModalOpen && editingDeal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-6 sm:p-8 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -2795,6 +2886,7 @@ export function CommercialSection({
                     <option value="empresarial">Empresarial</option>
                     <option value="otam">OTAM / Experiencias</option>
                     <option value="social">Social</option>
+                    <option value="religioso">Religioso</option>
                     <option value="individual">Individual</option>
                   </select>
                 </div>
@@ -3626,8 +3718,8 @@ export function CommercialSection({
 
       {/* MODAL: CONFIRMACIÓN DE ELIMINACIÓN */}
       {dealToDelete && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-md p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4">
             <div className="flex items-center gap-3 text-rose-600">
               <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-xl shrink-0">
                 ⚠️
@@ -3678,8 +3770,8 @@ export function CommercialSection({
 
       {/* MODAL: VER DETALLE COMPLETO DEL EVENTO EN GRANDE */}
       {viewingDeal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-6 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
             {/* Encabezado */}
             <div className="flex items-start justify-between border-b border-stone-200 pb-4">
               <div className="space-y-1">
@@ -3861,7 +3953,7 @@ export function CommercialSection({
                     <p className="text-[11px] text-amber-900 leading-relaxed">
                       Los administradores pueden comunicarse directamente con el ejecutivo responsable (<strong>{viewingDeal.assignedRep}</strong>) para revisiones, alertas de cobro y cambios de fecha.
                       <strong className="block text-amber-950 mt-0.5">
-                        Importante: Solo los administradores autorizados ({ADMIN_EMAILS.join(', ')}) tienen permisos para eliminar notas y comentarios. Los usuarios estándar no pueden borrarlos.
+                        Importante: Solo los administradores autorizados tienen permisos para eliminar notas y comentarios. Los usuarios estándar no pueden borrarlos.
                       </strong>
                     </p>
                   </div>
@@ -4474,8 +4566,8 @@ export function CommercialSection({
       )}
       {/* MODAL RÁPIDO PARA ADJUNTAR CONTRATO FIRMADO AL MOVER TARJETA */}
       {pendingContractDeal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-md p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4">
             <div className="flex items-start justify-between border-b border-stone-200 pb-3">
               <div>
                 <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
@@ -4686,8 +4778,8 @@ export function CommercialSection({
 
       {/* MODAL CREAR NUEVA TAREA COMERCIAL */}
       {isTaskModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-stone-200">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[94dvh] sm:max-h-[90vh] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl border border-stone-200">
             <div className="p-6 border-b border-stone-200 flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-stone-900">📌 Nueva Tarea Comercial</h3>
@@ -4865,8 +4957,8 @@ export function CommercialSection({
 
       {/* MODAL VER DETALLE, EDITAR Y COMENTARIOS DE TAREA COMERCIAL */}
       {viewingTask && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-stone-200 flex flex-col">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[94dvh] sm:max-h-[92vh] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl border border-stone-200 flex flex-col">
             {/* Header */}
             <div className="p-6 border-b border-stone-200 flex items-start justify-between gap-4">
               <div className="space-y-1">

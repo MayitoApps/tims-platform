@@ -100,7 +100,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Error saving notification:', error);
     return NextResponse.json(
-      { success: false, error: (error as Error).message },
+      { success: false, error: 'Error interno al guardar notificación' },
       { status: 500 }
     );
   }
@@ -121,19 +121,12 @@ export async function PATCH(request: Request) {
     await ensureTables();
 
     if (body.all) {
-      if (isUserAdmin(session)) {
-        await sql`
-          UPDATE app_notifications
-          SET read = true;
-        `;
-      } else {
-        await sql`
-          UPDATE app_notifications
-          SET read = true
-          WHERE LOWER(COALESCE(target_email, '')) = LOWER(${session.email})
-             OR LOWER(COALESCE(target_name, '')) = LOWER(${session.name});
-        `;
-      }
+      await sql`
+        UPDATE app_notifications
+        SET read = true
+        WHERE LOWER(COALESCE(target_email, '')) = LOWER(${session.email})
+           OR LOWER(COALESCE(target_name, '')) = LOWER(${session.name});
+      `;
       return NextResponse.json({ success: true, message: 'Todas marcadas como leídas' });
     }
 
@@ -142,7 +135,11 @@ export async function PATCH(request: Request) {
       await sql`
         UPDATE app_notifications
         SET read = ${isRead}
-        WHERE id = ${body.id};
+        WHERE id = ${body.id}
+          AND (
+            LOWER(COALESCE(target_email, '')) = LOWER(${session.email})
+            OR LOWER(COALESCE(target_name, '')) = LOWER(${session.name})
+          );
       `;
       return NextResponse.json({ success: true, id: body.id, read: isRead });
     }
@@ -151,7 +148,7 @@ export async function PATCH(request: Request) {
   } catch (error) {
     console.error('Error updating notification read status:', error);
     return NextResponse.json(
-      { success: false, error: (error as Error).message },
+      { success: false, error: 'Error interno al actualizar notificación' },
       { status: 500 }
     );
   }

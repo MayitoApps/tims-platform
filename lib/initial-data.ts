@@ -89,7 +89,10 @@ export const HOTEL_SPACES: Record<string, HotelSpaceInfo[]> = {
     { id: 'qs-sal-lav', name: 'Salón La Valla', description: 'Capacidad: 16 personas', type: 'salon' },
     { id: 'qs-sal-min', name: 'Salón Ministerio', description: 'Capacidad: 40 personas', type: 'salon' },
     { id: 'qs-sal-ova', name: 'Salón Oval', description: 'Capacidad: 45 personas', type: 'salon' },
-    { id: 'qs-cap', name: 'Capilla', description: 'Capacidad: 60 personas', type: 'salon' }
+    { id: 'qs-cap', name: 'Capilla', description: 'Capacidad: 60 personas', type: 'salon' },
+    { id: 'qs-jar', name: 'Jardines', description: 'Áreas ajardinadas de la casona', type: 'jardin' },
+    { id: 'qs-mal-que', name: 'La Mal Querida', description: 'Espacio / salón en Quinta Soledad', type: 'salon' },
+    { id: 'qs-caf', name: 'Cafetería', description: 'Área de cafetería en Quinta Soledad', type: 'restaurante' }
   ],
   'Orgánico Veracruz': [
     { id: 'vr-pla-pri', name: 'Zona de Playa Privada', description: 'Bodas y eventos frente al mar en Costa Esmeralda', type: 'jardin' },

@@ -14,6 +14,26 @@ const ALLOWED_MIME_TYPES = new Set([
 const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
 
+function hasValidMagicBytes(bytes: Uint8Array, ext: string): boolean {
+  if (bytes.length < 4) return false;
+  if (ext === '.pdf') {
+    return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // %PDF
+  }
+  if (ext === '.png') {
+    return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47; // .PNG
+  }
+  if (ext === '.jpg' || ext === '.jpeg') {
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff; // JPEG SOI
+  }
+  if (ext === '.webp') {
+    if (bytes.length < 12) return false;
+    const isRiff = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+    const isWebp = bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+    return isRiff && isWebp;
+  }
+  return false;
+}
+
 export async function POST(request: Request) {
   try {
     // 1. Verificación de Autenticación en Servidor
@@ -43,13 +63,25 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Validación de Tipo MIME y Extensión
+    // 3. Validación de Tipo MIME, Extensión y Magic Bytes
     const ext = path.extname(file.name).toLowerCase();
     if (!ALLOWED_EXTENSIONS.has(ext) || (file.type && !ALLOWED_MIME_TYPES.has(file.type))) {
       return NextResponse.json(
         {
           success: false,
           error: 'Tipo de archivo no permitido. Solo se aceptan imágenes (PNG, JPG, WEBP) o documentos PDF.'
+        },
+        { status: 400 }
+      );
+    }
+
+    const fileArrayBuffer = await file.arrayBuffer();
+    const fileBytes = new Uint8Array(fileArrayBuffer);
+    if (!hasValidMagicBytes(fileBytes, ext)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'El contenido del archivo no coincide con una imagen o PDF válido.'
         },
         { status: 400 }
       );
@@ -92,8 +124,7 @@ export async function POST(request: Request) {
     }
 
     // 5. Almacenamiento local en /public/uploads/ (Entorno local de desarrollo)
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
+    const buffer = Buffer.from(fileArrayBuffer);
 
     const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
     await fs.mkdir(uploadsDir, { recursive: true });
@@ -115,7 +146,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Error handling file upload:', error);
     return NextResponse.json(
-      { success: false, error: (error as Error).message },
+      { success: false, error: 'Error interno al procesar el archivo' },
       { status: 500 }
     );
   }

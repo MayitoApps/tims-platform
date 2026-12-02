@@ -79,7 +79,7 @@ export function UpcomingEventsNotification({
       <button
         onClick={() => setIsOpen(!isOpen)}
         title="Centro de Notificaciones & Eventos"
-        className={`relative p-2 rounded-xl transition-all flex items-center justify-center cursor-pointer ${unreadCount > 0
+        className={`relative min-w-[44px] min-h-[44px] p-2 rounded-xl transition-all flex items-center justify-center cursor-pointer ${unreadCount > 0
             ? 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300 ring-2 ring-amber-400/30'
             : 'bg-stone-100 text-stone-600 hover:text-stone-900 hover:bg-stone-200 border border-stone-200'
           }`}
@@ -95,7 +95,7 @@ export function UpcomingEventsNotification({
 
       {/* Notifications Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-84 sm:w-[420px] bg-white rounded-2xl shadow-2xl border border-stone-200 z-50 overflow-hidden text-stone-800 animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-auto sm:mt-2 w-auto sm:w-[420px] bg-white rounded-2xl shadow-2xl border border-stone-200 z-50 overflow-hidden text-stone-800 animate-in fade-in slide-in-from-top-2 duration-150">
           {/* Header con Tabs */}
           <div className="bg-stone-900 text-white p-3 border-b border-stone-800 space-y-2">
             <div className="flex items-center justify-between">
