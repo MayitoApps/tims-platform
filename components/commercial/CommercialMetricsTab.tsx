@@ -17,7 +17,6 @@ import {
   TEAM_USERS_DIRECTORY,
   getCommercialExecutiveGoal,
   getCommercialExecutiveAnnualGoal,
-  getExecutiveEventStatus,
   isAdminEmail,
   isEmpresarialOrOtamDeal,
   matchesUserIdentity,
@@ -1126,7 +1125,6 @@ export function CommercialMetricsTab({
                 ? calculateProgressPercent(execMonthRealVal, monthlyGoal)
                 : calculateProgressPercent(execAnnualRealVal, annualGoal);
             const pipelineProgress = calculateProgressPercent(pipelineVal, activeGoal);
-            const status = getExecutiveEventStatus(deals, exec.email || exec.name);
 
             return (
               <div
@@ -1163,29 +1161,8 @@ export function CommercialMetricsTab({
                         {execProgress.formatted}
                       </span>
                     )}
-                    {status.isOperating ? (
-                      <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[9px] font-extrabold uppercase animate-pulse">
-                        ⛔ En Evento
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[9px] font-bold">
-                        🟢 Disponible
-                      </span>
-                    )}
                   </div>
                 </div>
-
-                {status.isOperating && status.activeDeal && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-950 font-semibold space-y-0.5">
-                    <span className="block text-[10px] uppercase font-bold text-rose-800">
-                      Operando evento en sitio:
-                    </span>
-                    <div>{status.activeDeal.companyOrAgency} · 🏨 {status.activeDeal.hotelName}</div>
-                    <div className="text-[10px] text-rose-700 font-mono">
-                      Del {status.activeDeal.checkInDate} al {status.activeDeal.checkOutDate}
-                    </div>
-                  </div>
-                )}
 
                 {/* Cifras de Meta Principal */}
                 <div className="space-y-1">

@@ -293,27 +293,6 @@ export interface CommercialExecutive {
 
 export const COMMERCIAL_TEAM: CommercialExecutive[] = [];
 
-export function getExecutiveEventStatus(
-  deals: HotelDeal[],
-  repIdentifier: string,
-  dateStr: string = new Date().toISOString().split('T')[0]
-): { isOperating: boolean; activeDeal?: HotelDeal } {
-  if (!repIdentifier) return { isOperating: false };
-  const clean = repIdentifier.toLowerCase().trim();
-  const activeDeal = deals.find((d) => {
-    if (d.stage !== 'contratado') return false;
-    const match =
-      (d.assignedEmail && d.assignedEmail.toLowerCase().trim() === clean) ||
-      (d.assignedRep && (d.assignedRep.toLowerCase().includes(clean) || clean.includes(d.assignedRep.toLowerCase())));
-    if (!match) return false;
-    return dateStr >= d.checkInDate && dateStr <= d.checkOutDate;
-  });
-  return {
-    isOperating: !!activeDeal,
-    activeDeal
-  };
-}
-
 export const DESIGN_RESPONSIBLES = [
   {
     name: 'Mario Avalos',

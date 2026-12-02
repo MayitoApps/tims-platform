@@ -19,7 +19,6 @@ import {
   matchesUserIdentity,
   DESIGN_RESPONSIBLES,
   REQUIREMENT_FORMATS,
-  getExecutiveEventStatus,
   createDefaultCampaignChecklist,
   normalizeCampaignChecklist
 } from '@/lib/types';

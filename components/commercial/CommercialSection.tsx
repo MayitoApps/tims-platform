@@ -18,8 +18,7 @@ import {
   ADMIN_EMAILS,
   isAdminEmail,
   isUserAdmin,
-  matchesUserIdentity,
-  getExecutiveEventStatus
+  matchesUserIdentity
 } from '@/lib/types';
 import { HOTEL_PROPERTIES, HOTEL_SPACES, HOTEL_ROOM_TYPES } from '@/lib/initial-data';
 import { formatCurrency, formatDate, formatMoneyInput, parseMoneyInput, getHotelDealStageBadge, getDealCategoryLabel, safeExternalUrl, getLocalDateStr, calculateProgressPercent, readPersistedNavValue, writePersistedNavValue, findContractedConflicts, getDealAllDateRanges, doDealDateRangesOverlap, getRemainingRoomsForHotelDate, validateContractedRoomCapacity } from '@/lib/utils';
@@ -454,12 +453,6 @@ export function CommercialSection({
     return Array.from(map.values());
   }, [registeredUsers, currentUser, isCurrentUserAdmin]);
 
-  // Verificar si un ejecutivo está operando un evento en sitio actualmente
-  const isAssigneeOperatingEvent = (emailOrName: string) => {
-    const st = getExecutiveEventStatus(calendarDeals, emailOrName);
-    return st.isOperating ? st.activeDeal : null;
-  };
-
   const openViewingTask = (task: CommercialTask) => {
     setViewingTask(task);
     setViewingTaskTab('info');
@@ -478,15 +471,6 @@ export function CommercialSection({
     e.preventDefault();
     if (!taskTitle.trim()) {
       setTaskModalError('Por favor ingresa el título o requerimiento de la tarea.');
-      return;
-    }
-
-    // Regla de disponibilidad: Si la persona está operando evento, no se le pueden asignar tareas
-    const operatingDeal = isAssigneeOperatingEvent(taskAssignedEmail || taskAssignedTo);
-    if (operatingDeal) {
-      setTaskModalError(
-        `No es posible asignar tareas a ${taskAssignedTo} en este momento. Se encuentra en sitio operando el evento: "${operatingDeal.companyOrAgency || operatingDeal.clientName}" en ${operatingDeal.hotelName}.`
-      );
       return;
     }
 
@@ -909,8 +893,8 @@ export function CommercialSection({
       const candidateRooms = editNoRoomsRequired
         ? []
         : Object.entries(editRoomQuantities)
-            .filter(([_, count]) => count > 0)
-            .map(([roomTypeName, count]) => ({ roomTypeName, count }));
+          .filter(([_, count]) => count > 0)
+          .map(([roomTypeName, count]) => ({ roomTypeName, count }));
       const roomErr = validateContractedRoomCapacity(
         { ...candidateDeal, requestedRooms: candidateRooms, noRoomsRequired: editNoRoomsRequired },
         HOTEL_ROOM_TYPES[editHotel] || [],
@@ -923,20 +907,11 @@ export function CommercialSection({
       }
     }
 
-    // Validación de disponibilidad del ejecutivo: Si está operando un evento en esas fechas, no puede ser asignado
-    const repStatus = getExecutiveEventStatus(calendarDeals, editAssignedRepEmail || editAssignedRepName, editCheckIn);
-    if (repStatus.isOperating && repStatus.activeDeal && repStatus.activeDeal.id !== editingDeal.id) {
-      setEditConflictError(
-        `⛔ ${editAssignedRepName} no puede ser asignado ya que se encuentra OPERANDO EN SITIO el evento "${repStatus.activeDeal.companyOrAgency}" en ${repStatus.activeDeal.hotelName} (del ${formatDate(repStatus.activeDeal.checkInDate)} al ${formatDate(repStatus.activeDeal.checkOutDate)}). No se le pueden asignar tareas ni eventos mientras esté operando.`
-      );
-      return;
-    }
-
     const requestedRoomsBreakdown = editNoRoomsRequired
       ? []
       : Object.entries(editRoomQuantities)
-          .filter(([_, count]) => count > 0)
-          .map(([roomTypeName, count]) => ({ roomTypeName, count }));
+        .filter(([_, count]) => count > 0)
+        .map(([roomTypeName, count]) => ({ roomTypeName, count }));
 
     const editValNum = parseMoneyInput(editTotalValue) || editingDeal.totalValue;
     let editDepNum = parseMoneyInput(editDepositAmount);
@@ -1011,8 +986,8 @@ export function CommercialSection({
     const requestedRoomsList: RequestedRoomType[] = noRoomsRequired
       ? []
       : Object.entries(roomQuantities)
-          .filter(([_, count]) => count > 0)
-          .map(([roomTypeName, count]) => ({ roomTypeName, count }));
+        .filter(([_, count]) => count > 0)
+        .map(([roomTypeName, count]) => ({ roomTypeName, count }));
 
     const totalValNum = parseMoneyInput(totalValue) || 150000;
     let depValNum = parseMoneyInput(depositAmount);
@@ -1257,8 +1232,8 @@ export function CommercialSection({
             <button
               onClick={() => setSubView('pipeline')}
               className={`px-3.5 py-2 rounded-lg transition-all ${subView === 'pipeline'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
                 }`}
             >
               Pipeline Grupos ({deals.length})
@@ -1266,8 +1241,8 @@ export function CommercialSection({
             <button
               onClick={() => setSubView('tareas')}
               className={`px-3.5 py-2 rounded-lg transition-all ${subView === 'tareas'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
                 }`}
             >
               📌 Tareas Comerciales ({commercialTasks.length})
@@ -1275,8 +1250,8 @@ export function CommercialSection({
             <button
               onClick={() => setSubView('calendario')}
               className={`px-3.5 py-2 rounded-lg transition-all ${subView === 'calendario'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
                 }`}
             >
               📅 Calendario
@@ -1284,8 +1259,8 @@ export function CommercialSection({
             <button
               onClick={() => setSubView('tabla')}
               className={`px-3.5 py-2 rounded-lg transition-all ${subView === 'tabla'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
                 }`}
             >
               Tabla de Negociaciones
@@ -1293,8 +1268,8 @@ export function CommercialSection({
             <button
               onClick={() => setSubView('expedientes')}
               className={`px-3.5 py-2 rounded-lg transition-all flex items-center gap-1.5 ${subView === 'expedientes'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
                 }`}
             >
               <span>📁 Expedientes</span>
@@ -1308,8 +1283,8 @@ export function CommercialSection({
               <button
                 onClick={() => setSubView('reporte')}
                 className={`px-3.5 py-2 rounded-lg transition-all ${subView === 'reporte'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-white/80 hover:text-white hover:bg-white/10'
                   }`}
               >
                 Métricas
@@ -1318,8 +1293,8 @@ export function CommercialSection({
             <button
               onClick={() => setSubView('facturas')}
               className={`px-3.5 py-2 rounded-lg transition-all flex items-center gap-1.5 ${subView === 'facturas'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
                 }`}
             >
               <span>🧾 Facturas</span>
@@ -1433,8 +1408,8 @@ export function CommercialSection({
                     setDragOverTaskStage(null);
                   }}
                   className={`rounded-2xl border transition-all p-3.5 flex flex-col min-h-[500px] ${isOver
-                      ? 'bg-emerald-50/80 border-emerald-400 ring-2 ring-emerald-300'
-                      : 'bg-stone-50/80 border-stone-200'
+                    ? 'bg-emerald-50/80 border-emerald-400 ring-2 ring-emerald-300'
+                    : 'bg-stone-50/80 border-stone-200'
                     }`}
                 >
                   {/* Column Header */}
@@ -1470,7 +1445,6 @@ export function CommercialSection({
                       </div>
                     ) : (
                       colTasks.map((task: CommercialTask) => {
-                        const operatingDeal = isAssigneeOperatingEvent(task.assignedEmail || task.assignedTo);
                         const isUrgent = task.priority === 'urgente';
                         const isHigh = task.priority === 'alta';
 
@@ -1492,10 +1466,10 @@ export function CommercialSection({
                               <span className="font-mono font-bold text-stone-400">{task.code}</span>
                               <span
                                 className={`font-bold px-2 py-0.5 rounded-full border ${isUrgent
-                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                    : isHigh
-                                      ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : isHigh
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200'
                                   }`}
                               >
                                 {task.priority === 'urgente' ? '🔴 Urgente' : task.priority === 'alta' ? '⚡ Alta' : '🔵 Media'}
@@ -1532,15 +1506,9 @@ export function CommercialSection({
                                 </span>
                               </div>
 
-                              {operatingDeal ? (
-                                <span className="text-[9px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded shrink-0" title={`En operación de evento: ${operatingDeal.companyOrAgency || operatingDeal.clientName}`}>
-                                  ⚠️ En Evento
-                                </span>
-                              ) : (
-                                <span className="text-[10px] text-stone-400 font-mono">
-                                  📅 {task.dueDate?.slice(5) || 'Sin fecha'}
-                                </span>
-                              )}
+                              <span className="text-[10px] text-stone-400 font-mono">
+                                📅 {task.dueDate?.slice(5) || 'Sin fecha'}
+                              </span>
                             </div>
 
                             {/* Footer: Comments Count & Quick Move */}
@@ -1608,8 +1576,8 @@ export function CommercialSection({
               <button
                 onClick={() => setBoardLayout('fit')}
                 className={`px-3 py-1 rounded-lg font-semibold transition-all ${boardLayout === 'fit'
-                    ? 'bg-white text-emerald-950 shadow-xs'
-                    : 'text-stone-500 hover:text-stone-900'
+                  ? 'bg-white text-emerald-950 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-900'
                   }`}
               >
                 Ajustar a Pantalla (Sin Scroll)
@@ -1617,8 +1585,8 @@ export function CommercialSection({
               <button
                 onClick={() => setBoardLayout('scroll')}
                 className={`px-3 py-1 rounded-lg font-semibold transition-all ${boardLayout === 'scroll'
-                    ? 'bg-white text-emerald-950 shadow-xs'
-                    : 'text-stone-500 hover:text-stone-900'
+                  ? 'bg-white text-emerald-950 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-900'
                   }`}
               >
                 Columnas Anchas
@@ -1698,10 +1666,10 @@ export function CommercialSection({
                             setDragOverStage(null);
                           }}
                           className={`bg-white border rounded-xl px-3 py-2.5 shadow-2xs hover:shadow-md transition-all space-y-1 cursor-pointer ${isBeingDragged
-                              ? 'opacity-35 border-dashed border-emerald-500 scale-98 cursor-grabbing'
-                              : hasContractConflict
-                                ? 'border-rose-300 bg-rose-50/40 hover:border-rose-500'
-                                : 'border-stone-200 hover:border-emerald-400 hover:ring-1 hover:ring-emerald-300/40'
+                            ? 'opacity-35 border-dashed border-emerald-500 scale-98 cursor-grabbing'
+                            : hasContractConflict
+                              ? 'border-rose-300 bg-rose-50/40 hover:border-rose-500'
+                              : 'border-stone-200 hover:border-emerald-400 hover:ring-1 hover:ring-emerald-300/40'
                             }`}
                           title="Haz clic para ver toda la información del evento"
                         >
@@ -1761,8 +1729,8 @@ export function CommercialSection({
                         <div>{deal.code}</div>
                         {deal.requirements && deal.requirements.length > 0 && (
                           <span className={`inline-block mt-0.5 text-[9px] px-1.5 py-0.2 rounded font-sans font-bold border ${deal.requirements.every((r) => r.completed)
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
                             }`}>
                             ✓ {deal.requirements.filter((r) => r.completed).length}/{deal.requirements.length} reqs (
                             {calculateProgressPercent(
@@ -1806,10 +1774,10 @@ export function CommercialSection({
                         <div className="flex items-center gap-1 mt-0.5 font-sans font-normal text-[10px]">
                           <span
                             className={`px-1.5 py-0.2 rounded font-bold ${deal.paymentStatus === 'liquidado'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : deal.paymentStatus === 'anticipo_pagado'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-rose-100 text-rose-800'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : deal.paymentStatus === 'anticipo_pagado'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-rose-100 text-rose-800'
                               }`}
                           >
                             {deal.paymentStatus === 'liquidado' ? 'Liquidado' : deal.paymentStatus === 'anticipo_pagado' ? 'Anticipo Pagado' : 'Pendiente'}
@@ -2027,8 +1995,8 @@ export function CommercialSection({
                         key={space.id}
                         onClick={() => handleToggleSpace(space.name)}
                         className={`p-2 rounded-xl border cursor-pointer transition-all flex items-start gap-2 ${isSelected
-                            ? 'bg-emerald-100/90 border-emerald-500 text-emerald-950 font-bold shadow-2xs'
-                            : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-100'
+                          ? 'bg-emerald-100/90 border-emerald-500 text-emerald-950 font-bold shadow-2xs'
+                          : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-100'
                           }`}
                       >
                         <input
@@ -2064,11 +2032,10 @@ export function CommercialSection({
                           setRoomNights('0');
                         }
                       }}
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${
-                        noRoomsRequired
-                          ? 'bg-rose-600 text-white border-rose-700 shadow-2xs'
-                          : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
-                      }`}
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${noRoomsRequired
+                        ? 'bg-rose-600 text-white border-rose-700 shadow-2xs'
+                        : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+                        }`}
                     >
                       {noRoomsRequired ? '✓ Sin habitaciones (desactivado)' : '🚫 Evento sin habitaciones'}
                     </button>
@@ -2085,83 +2052,82 @@ export function CommercialSection({
                   </div>
                 ) : (
                   <>
-                <p className="text-[11px] text-stone-500">
-                  Especifica cuántas habitaciones o cabañas de cada tipo necesitará el evento:
-                </p>
+                    <p className="text-[11px] text-stone-500">
+                      Especifica cuántas habitaciones o cabañas de cada tipo necesitará el evento:
+                    </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-52 overflow-y-auto pr-1">
-                  {availableRoomTypes.map((rt) => {
-                    const qty = roomQuantities[rt.name] || 0;
-                    const availInfo = createRoomAvailability[rt.name] || { total: rt.totalCount, booked: 0, available: rt.totalCount };
-                    const isAtMax = qty >= availInfo.available;
-                    return (
-                      <div
-                        key={rt.id}
-                        className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between ${qty > 0
-                            ? 'bg-emerald-50/90 border-emerald-500 text-stone-900 shadow-2xs'
-                            : availInfo.available === 0
-                              ? 'bg-rose-50/50 border-rose-200 text-stone-500'
-                              : 'bg-white border-stone-200 text-stone-700'
-                          }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-bold text-xs text-stone-900">{rt.name}</span>
-                            <span className={`text-[9px] font-bold rounded px-1.5 py-0.2 shrink-0 border ${
-                              availInfo.available === 0
-                                ? 'text-rose-800 bg-rose-100 border-rose-200'
-                                : 'text-emerald-800 bg-emerald-50 border-emerald-200/80'
-                            }`}>
-                              {availInfo.available} disp. de {availInfo.total}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-stone-500 mt-1 leading-tight">{rt.description}</p>
-                        </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-52 overflow-y-auto pr-1">
+                      {availableRoomTypes.map((rt) => {
+                        const qty = roomQuantities[rt.name] || 0;
+                        const availInfo = createRoomAvailability[rt.name] || { total: rt.totalCount, booked: 0, available: rt.totalCount };
+                        const isAtMax = qty >= availInfo.available;
+                        return (
+                          <div
+                            key={rt.id}
+                            className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between ${qty > 0
+                              ? 'bg-emerald-50/90 border-emerald-500 text-stone-900 shadow-2xs'
+                              : availInfo.available === 0
+                                ? 'bg-rose-50/50 border-rose-200 text-stone-500'
+                                : 'bg-white border-stone-200 text-stone-700'
+                              }`}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="font-bold text-xs text-stone-900">{rt.name}</span>
+                                <span className={`text-[9px] font-bold rounded px-1.5 py-0.2 shrink-0 border ${availInfo.available === 0
+                                  ? 'text-rose-800 bg-rose-100 border-rose-200'
+                                  : 'text-emerald-800 bg-emerald-50 border-emerald-200/80'
+                                  }`}>
+                                  {availInfo.available} disp. de {availInfo.total}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-stone-500 mt-1 leading-tight">{rt.description}</p>
+                            </div>
 
-                        <div className="flex items-center justify-between pt-2 mt-2 border-t border-stone-200/60">
-                          <span className="text-[10px] text-stone-600 font-medium">Cantidad:</span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleRoomQtyChange(rt.name, -1)}
-                              disabled={qty <= 0}
-                              className="w-6 h-6 rounded-md bg-stone-100 hover:bg-stone-200 disabled:opacity-40 text-stone-700 font-bold flex items-center justify-center text-xs transition-colors"
-                            >
-                              -
-                            </button>
-                            <input
-                              type="number"
-                              min="0"
-                              max={availInfo.available}
-                              value={qty}
-                              onChange={(e) => handleRoomQtyChange(rt.name, e.target.value)}
-                              className="w-12 text-center border border-stone-300 rounded-md py-0.5 text-xs font-mono font-bold bg-white focus:ring-1 focus:ring-emerald-500 focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleRoomQtyChange(rt.name, 1)}
-                              disabled={isAtMax}
-                              className="w-6 h-6 rounded-md bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold flex items-center justify-center text-xs transition-colors shadow-2xs"
-                            >
-                              +
-                            </button>
+                            <div className="flex items-center justify-between pt-2 mt-2 border-t border-stone-200/60">
+                              <span className="text-[10px] text-stone-600 font-medium">Cantidad:</span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRoomQtyChange(rt.name, -1)}
+                                  disabled={qty <= 0}
+                                  className="w-6 h-6 rounded-md bg-stone-100 hover:bg-stone-200 disabled:opacity-40 text-stone-700 font-bold flex items-center justify-center text-xs transition-colors"
+                                >
+                                  -
+                                </button>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={availInfo.available}
+                                  value={qty}
+                                  onChange={(e) => handleRoomQtyChange(rt.name, e.target.value)}
+                                  className="w-12 text-center border border-stone-300 rounded-md py-0.5 text-xs font-mono font-bold bg-white focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleRoomQtyChange(rt.name, 1)}
+                                  disabled={isAtMax}
+                                  className="w-6 h-6 rounded-md bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold flex items-center justify-center text-xs transition-colors shadow-2xs"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
                           </div>
-                        </div>
+                        );
+                      })}
+                    </div>
+
+                    {Object.values(roomQuantities).reduce((a, b) => a + b, 0) > 0 && (
+                      <div className="bg-emerald-100/70 border border-emerald-300/80 rounded-xl p-2.5 flex items-center justify-between text-xs text-emerald-950 font-medium">
+                        <span className="font-bold">
+                          {Object.values(roomQuantities).reduce((a, b) => a + b, 0)} habitaciones x {getStayNights(checkIn, checkOut)} {getStayNights(checkIn, checkOut) === 1 ? 'noche' : 'noches'}
+                        </span>
+                        <span className="font-mono font-bold text-emerald-900">
+                          = {Object.values(roomQuantities).reduce((a, b) => a + b, 0) * getStayNights(checkIn, checkOut)} Room Nights estimadas
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
-
-                {Object.values(roomQuantities).reduce((a, b) => a + b, 0) > 0 && (
-                  <div className="bg-emerald-100/70 border border-emerald-300/80 rounded-xl p-2.5 flex items-center justify-between text-xs text-emerald-950 font-medium">
-                    <span className="font-bold">
-                      {Object.values(roomQuantities).reduce((a, b) => a + b, 0)} habitaciones x {getStayNights(checkIn, checkOut)} {getStayNights(checkIn, checkOut) === 1 ? 'noche' : 'noches'}
-                    </span>
-                    <span className="font-mono font-bold text-emerald-900">
-                      = {Object.values(roomQuantities).reduce((a, b) => a + b, 0) * getStayNights(checkIn, checkOut)} Room Nights estimadas
-                    </span>
-                  </div>
-                )}
+                    )}
                   </>
                 )}
               </div>
@@ -2223,9 +2189,8 @@ export function CommercialSection({
                     disabled={noRoomsRequired}
                     value={noRoomsRequired ? '0' : roomNights}
                     onChange={(e) => setRoomNights(e.target.value)}
-                    className={`w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 ${
-                      noRoomsRequired ? 'bg-stone-100 text-stone-400 cursor-not-allowed' : ''
-                    }`}
+                    className={`w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 ${noRoomsRequired ? 'bg-stone-100 text-stone-400 cursor-not-allowed' : ''
+                      }`}
                   />
                 </div>
               </div>
@@ -2315,11 +2280,10 @@ export function CommercialSection({
                         setCheckOut(checkIn);
                       }
                     }}
-                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${
-                      isHourlyEvent
-                        ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
-                        : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
-                    }`}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${isHourlyEvent
+                      ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
+                      : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+                      }`}
                   >
                     {isHourlyEvent ? '✓ Evento de solo unas horas' : '⏱️ Evento de solo unas horas'}
                   </button>
@@ -2434,10 +2398,10 @@ export function CommercialSection({
                                   prev.map((item) =>
                                     item.id === alt.id
                                       ? {
-                                          ...item,
-                                          isHourlyEvent: checked,
-                                          checkOutDate: checked ? item.checkInDate : item.checkOutDate
-                                        }
+                                        ...item,
+                                        isHourlyEvent: checked,
+                                        checkOutDate: checked ? item.checkInDate : item.checkOutDate
+                                      }
                                       : item
                                   )
                                 );
@@ -2466,10 +2430,10 @@ export function CommercialSection({
                               prev.map((item) =>
                                 item.id === alt.id
                                   ? {
-                                      ...item,
-                                      checkInDate: val,
-                                      checkOutDate: item.isHourlyEvent ? val : item.checkOutDate
-                                    }
+                                    ...item,
+                                    checkInDate: val,
+                                    checkOutDate: item.isHourlyEvent ? val : item.checkOutDate
+                                  }
                                   : item
                               )
                             );
@@ -2961,11 +2925,10 @@ export function CommercialSection({
                           setEditRoomNights('0');
                         }
                       }}
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${
-                        editNoRoomsRequired
-                          ? 'bg-rose-600 text-white border-rose-700 shadow-2xs'
-                          : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
-                      }`}
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${editNoRoomsRequired
+                        ? 'bg-rose-600 text-white border-rose-700 shadow-2xs'
+                        : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+                        }`}
                     >
                       {editNoRoomsRequired ? '✓ Sin habitaciones (desactivado)' : '🚫 Evento sin habitaciones'}
                     </button>
@@ -2981,47 +2944,47 @@ export function CommercialSection({
                     Habitaciones y Room Nights desactivados para este evento.
                   </div>
                 ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pt-1">
-                  {(HOTEL_ROOM_TYPES[editHotel] || []).map((room) => {
-                    const count = editRoomQuantities[room.name] || 0;
-                    const availInfo = editRoomAvailability[room.name] || { total: room.totalCount, booked: 0, available: room.totalCount };
-                    const isAtMax = count >= availInfo.available;
-                    return (
-                      <div
-                        key={room.id}
-                        className="bg-white p-2 rounded-xl border border-amber-200/70 flex items-center justify-between gap-2 shadow-2xs"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-bold text-stone-900 text-[11px] truncate">{room.name}</p>
-                          <p className={`text-[9px] font-semibold truncate ${availInfo.available === 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
-                            {availInfo.available} disp. de {availInfo.total}
-                          </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pt-1">
+                    {(HOTEL_ROOM_TYPES[editHotel] || []).map((room) => {
+                      const count = editRoomQuantities[room.name] || 0;
+                      const availInfo = editRoomAvailability[room.name] || { total: room.totalCount, booked: 0, available: room.totalCount };
+                      const isAtMax = count >= availInfo.available;
+                      return (
+                        <div
+                          key={room.id}
+                          className="bg-white p-2 rounded-xl border border-amber-200/70 flex items-center justify-between gap-2 shadow-2xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-stone-900 text-[11px] truncate">{room.name}</p>
+                            <p className={`text-[9px] font-semibold truncate ${availInfo.available === 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                              {availInfo.available} disp. de {availInfo.total}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleEditRoomQtyChange(room.name, -1)}
+                              disabled={count <= 0}
+                              className="w-6 h-6 rounded-lg bg-stone-100 hover:bg-stone-200 disabled:opacity-40 text-stone-800 font-bold flex items-center justify-center text-xs"
+                            >
+                              -
+                            </button>
+                            <span className="w-6 text-center font-mono font-bold text-xs text-stone-900">
+                              {count}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleEditRoomQtyChange(room.name, 1)}
+                              disabled={isAtMax}
+                              className="w-6 h-6 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold flex items-center justify-center text-xs"
+                            >
+                              +
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleEditRoomQtyChange(room.name, -1)}
-                            disabled={count <= 0}
-                            className="w-6 h-6 rounded-lg bg-stone-100 hover:bg-stone-200 disabled:opacity-40 text-stone-800 font-bold flex items-center justify-center text-xs"
-                          >
-                            -
-                          </button>
-                          <span className="w-6 text-center font-mono font-bold text-xs text-stone-900">
-                            {count}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleEditRoomQtyChange(room.name, 1)}
-                            disabled={isAtMax}
-                            className="w-6 h-6 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold flex items-center justify-center text-xs"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
 
@@ -3040,11 +3003,10 @@ export function CommercialSection({
                         setEditCheckOut(editCheckIn);
                       }
                     }}
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${
-                      editIsHourlyEvent
-                        ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
-                        : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
-                    }`}
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${editIsHourlyEvent
+                      ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
+                      : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+                      }`}
                   >
                     {editIsHourlyEvent ? '✓ Evento de solo unas horas' : '⏱️ Evento de solo unas horas'}
                   </button>
@@ -3160,10 +3122,10 @@ export function CommercialSection({
                                   prev.map((item) =>
                                     item.id === alt.id
                                       ? {
-                                          ...item,
-                                          isHourlyEvent: checked,
-                                          checkOutDate: checked ? item.checkInDate : item.checkOutDate
-                                        }
+                                        ...item,
+                                        isHourlyEvent: checked,
+                                        checkOutDate: checked ? item.checkInDate : item.checkOutDate
+                                      }
                                       : item
                                   )
                                 );
@@ -3192,10 +3154,10 @@ export function CommercialSection({
                               prev.map((item) =>
                                 item.id === alt.id
                                   ? {
-                                      ...item,
-                                      checkInDate: val,
-                                      checkOutDate: item.isHourlyEvent ? val : item.checkOutDate
-                                    }
+                                    ...item,
+                                    checkInDate: val,
+                                    checkOutDate: item.isHourlyEvent ? val : item.checkOutDate
+                                  }
                                   : item
                               )
                             );
@@ -3277,9 +3239,8 @@ export function CommercialSection({
                     disabled={editNoRoomsRequired}
                     value={editNoRoomsRequired ? '0' : editRoomNights}
                     onChange={(e) => setEditRoomNights(e.target.value)}
-                    className={`w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 ${
-                      editNoRoomsRequired ? 'bg-stone-100 text-stone-400 cursor-not-allowed' : ''
-                    }`}
+                    className={`w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 ${editNoRoomsRequired ? 'bg-stone-100 text-stone-400 cursor-not-allowed' : ''
+                      }`}
                   />
                 </div>
                 <div>
@@ -3397,14 +3358,6 @@ export function CommercialSection({
                     onChange={(e) => {
                       const found = combinedTeamList.find((m) => m.email.toLowerCase() === e.target.value.toLowerCase());
                       if (found) {
-                        const status = getExecutiveEventStatus(deals, found.email || found.name, editCheckIn);
-                        const isBlocked = status.isOperating && status.activeDeal?.id !== editingDeal.id;
-                        if (isBlocked) {
-                          setEditConflictError(
-                            `⛔ ${found.name} no está disponible porque se encuentra OPERANDO EN SITIO el evento "${status.activeDeal?.companyOrAgency}" en ${status.activeDeal?.hotelName}.`
-                          );
-                          return;
-                        }
                         setEditAssignedRepEmail(found.email);
                         setEditAssignedRepName(found.name);
                       } else {
@@ -3416,15 +3369,11 @@ export function CommercialSection({
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white text-xs font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
                     <option value="">-- Sin asignar / Equipo General --</option>
-                    {combinedTeamList.map((exec) => {
-                      const status = getExecutiveEventStatus(deals, exec.email || exec.name, editCheckIn);
-                      const isBlocked = status.isOperating && status.activeDeal?.id !== editingDeal.id;
-                      return (
-                        <option key={exec.email} value={exec.email}>
-                          {exec.name} ({exec.role}) {isBlocked ? '⚠️ [EN OPERACIÓN DE EVENTO]' : ''}
-                        </option>
-                      );
-                    })}
+                    {combinedTeamList.map((exec) => (
+                      <option key={exec.email} value={exec.email}>
+                        {exec.name} ({exec.role})
+                      </option>
+                    ))}
                   </select>
                 ) : (
                   <input
@@ -3500,8 +3449,8 @@ export function CommercialSection({
                           />
                           <span
                             className={`break-words ${req.completed
-                                ? 'line-through text-stone-400 font-normal'
-                                : 'text-stone-800 font-medium'
+                              ? 'line-through text-stone-400 font-normal'
+                              : 'text-stone-800 font-medium'
                               }`}
                           >
                             {req.text}
@@ -3789,8 +3738,8 @@ export function CommercialSection({
                 type="button"
                 onClick={() => setViewingTab('info')}
                 className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${viewingTab === 'info'
-                    ? 'border-emerald-700 text-emerald-900 bg-emerald-50/60 rounded-t-lg'
-                    : 'border-transparent text-stone-500 hover:text-stone-900'
+                  ? 'border-emerald-700 text-emerald-900 bg-emerald-50/60 rounded-t-lg'
+                  : 'border-transparent text-stone-500 hover:text-stone-900'
                   }`}
               >
                 <span>📋 Ficha del Evento & Cotización</span>
@@ -3799,8 +3748,8 @@ export function CommercialSection({
                 type="button"
                 onClick={() => setViewingTab('comments')}
                 className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${viewingTab === 'comments'
-                    ? 'border-emerald-700 text-emerald-900 bg-emerald-50/60 rounded-t-lg'
-                    : 'border-transparent text-stone-500 hover:text-stone-900'
+                  ? 'border-emerald-700 text-emerald-900 bg-emerald-50/60 rounded-t-lg'
+                  : 'border-transparent text-stone-500 hover:text-stone-900'
                   }`}
               >
                 <span>💬 Notas & Comentarios de Administradores</span>
@@ -3812,8 +3761,8 @@ export function CommercialSection({
                 type="button"
                 onClick={() => setViewingTab('invoices')}
                 className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${viewingTab === 'invoices'
-                    ? 'border-emerald-700 text-emerald-900 bg-emerald-50/60 rounded-t-lg'
-                    : 'border-transparent text-stone-500 hover:text-stone-900'
+                  ? 'border-emerald-700 text-emerald-900 bg-emerald-50/60 rounded-t-lg'
+                  : 'border-transparent text-stone-500 hover:text-stone-900'
                   }`}
               >
                 <span>🧾 Facturas ({viewingDeal.invoices?.length || 0})</span>
@@ -4050,10 +3999,10 @@ export function CommercialSection({
                     </h4>
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${viewingDeal.paymentStatus === 'liquidado'
-                          ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                          : viewingDeal.paymentStatus === 'anticipo_pagado'
-                            ? 'bg-amber-100 text-amber-800 border-amber-300'
-                            : 'bg-rose-100 text-rose-800 border-rose-300'
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                        : viewingDeal.paymentStatus === 'anticipo_pagado'
+                          ? 'bg-amber-100 text-amber-800 border-amber-300'
+                          : 'bg-rose-100 text-rose-800 border-rose-300'
                         }`}
                     >
                       {viewingDeal.paymentStatus === 'liquidado'
@@ -4276,8 +4225,8 @@ export function CommercialSection({
                       <div className="flex items-center gap-2 self-start sm:self-auto">
                         <span
                           className={`px-3 py-1 rounded-full text-xs font-mono font-bold border ${viewingDeal.requirements.every((r) => r.completed)
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                              : 'bg-amber-100 text-amber-800 border-amber-300'
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                            : 'bg-amber-100 text-amber-800 border-amber-300'
                             }`}
                         >
                           {viewingDeal.requirements.filter((r) => r.completed).length} de {viewingDeal.requirements.length} cumplidos (
@@ -4315,8 +4264,8 @@ export function CommercialSection({
                         <div
                           key={req.id}
                           className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition-all ${req.completed
-                              ? 'bg-emerald-50/80 border-emerald-200'
-                              : 'bg-white border-stone-200 shadow-2xs hover:border-emerald-300'
+                            ? 'bg-emerald-50/80 border-emerald-200'
+                            : 'bg-white border-stone-200 shadow-2xs hover:border-emerald-300'
                             }`}
                         >
                           <label className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer select-none">
@@ -4333,8 +4282,8 @@ export function CommercialSection({
                               </span>
                               <span
                                 className={`text-xs break-words leading-snug ${req.completed
-                                    ? 'line-through text-stone-400 font-normal'
-                                    : 'text-stone-900 font-semibold'
+                                  ? 'line-through text-stone-400 font-normal'
+                                  : 'text-stone-900 font-semibold'
                                   }`}
                               >
                                 {req.text}
@@ -4470,8 +4419,8 @@ export function CommercialSection({
                             requestStageChange(viewingDeal, s.id);
                           }}
                           className={`px-2 py-1.5 rounded-xl text-[11px] font-bold border transition-all text-center flex items-center justify-center gap-1 ${isCurrent
-                              ? 'bg-emerald-800 text-white border-emerald-900 shadow-xs'
-                              : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
+                            ? 'bg-emerald-800 text-white border-emerald-900 shadow-xs'
+                            : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
                             }`}
                         >
                           <span className={`w-2 h-2 rounded-full ${s.colorDot}`} />
@@ -4573,9 +4522,9 @@ export function CommercialSection({
                   alternateDates: [],
                   ...(withAttachment
                     ? {
-                        contractUrl: pendingContractUrl.trim(),
-                        contractFileName: pendingContractFileName.trim() || undefined
-                      }
+                      contractUrl: pendingContractUrl.trim(),
+                      contractFileName: pendingContractFileName.trim() || undefined
+                    }
                     : {})
                 };
                 onUpdateDeal(updated);
@@ -4597,11 +4546,10 @@ export function CommercialSection({
                         {allDateOptions.map((opt, idx) => (
                           <label
                             key={opt.id}
-                            className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer ${
-                              selectedRange.id === opt.id
-                                ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-bold'
-                                : 'bg-white border-stone-200 text-stone-700'
-                            }`}
+                            className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer ${selectedRange.id === opt.id
+                              ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-bold'
+                              : 'bg-white border-stone-200 text-stone-700'
+                              }`}
                           >
                             <input
                               type="radio"
@@ -4647,8 +4595,8 @@ export function CommercialSection({
                         {isUploadingContract
                           ? '⏳ Subiendo archivo...'
                           : pendingContractFileName
-                          ? `✓ ${pendingContractFileName}`
-                          : '📎 Subir PDF o Imagen del Contrato'}
+                            ? `✓ ${pendingContractFileName}`
+                            : '📎 Subir PDF o Imagen del Contrato'}
                       </span>
                       <input
                         type="file"
@@ -4835,14 +4783,11 @@ export function CommercialSection({
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
                     <option value="">-- Seleccionar Responsable --</option>
-                    {combinedTeamList.map((m: any) => {
-                      const operating = isAssigneeOperatingEvent(m.email);
-                      return (
-                        <option key={m.email} value={m.email}>
-                          {m.name} ({m.role}) {operating ? '⚠️ [EN OPERACIÓN DE EVENTO]' : ''}
-                        </option>
-                      );
-                    })}
+                    {combinedTeamList.map((m: any) => (
+                      <option key={m.email} value={m.email}>
+                        {m.name} ({m.role})
+                      </option>
+                    ))}
                   </select>
                 ) : (
                   <input
@@ -4856,22 +4801,6 @@ export function CommercialSection({
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   />
                 )}
-
-                {/* Advertencia si el responsable está en evento */}
-                {(() => {
-                  const operating = isAssigneeOperatingEvent(taskAssignedEmail || taskAssignedTo);
-                  if (operating) {
-                    return (
-                      <div className="mt-2 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-800 flex items-center gap-2">
-                        <span>⚠️</span>
-                        <span>
-                          <strong>{taskAssignedTo}</strong> está actualmente operando el evento <em>&quot;{operating.companyOrAgency || operating.clientName}&quot;</em> en {operating.hotelName}. Por política comercial no puede recibir nuevas tareas.
-                        </span>
-                      </div>
-                    );
-                  }
-                  return null;
-                })()}
               </div>
 
               {/* Evento Vinculado (Opcional) */}
@@ -4924,11 +4853,7 @@ export function CommercialSection({
                 </button>
                 <button
                   type="submit"
-                  disabled={Boolean(isAssigneeOperatingEvent(taskAssignedEmail || taskAssignedTo))}
-                  className={`px-5 py-2.5 rounded-xl text-white font-bold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer ${isAssigneeOperatingEvent(taskAssignedEmail || taskAssignedTo)
-                      ? 'bg-stone-400 cursor-not-allowed'
-                      : 'bg-emerald-700 hover:bg-emerald-800'
-                    }`}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Guardar y Asignar Tarea</span>
                 </button>
@@ -4974,8 +4899,8 @@ export function CommercialSection({
                 type="button"
                 onClick={() => setViewingTaskTab('info')}
                 className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer ${viewingTaskTab === 'info'
-                    ? 'border-emerald-700 text-emerald-900'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
+                  ? 'border-emerald-700 text-emerald-900'
+                  : 'border-transparent text-stone-500 hover:text-stone-800'
                   }`}
               >
                 📋 Información de la Tarea
@@ -4984,8 +4909,8 @@ export function CommercialSection({
                 type="button"
                 onClick={() => setViewingTaskTab('comments')}
                 className={`pb-2.5 px-3 border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${viewingTaskTab === 'comments'
-                    ? 'border-emerald-700 text-emerald-900'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
+                  ? 'border-emerald-700 text-emerald-900'
+                  : 'border-transparent text-stone-500 hover:text-stone-800'
                   }`}
               >
                 <span>💬 Notas & Comentarios</span>
