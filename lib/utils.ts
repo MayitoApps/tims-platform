@@ -25,17 +25,32 @@ export function doDealDateRangesOverlap(a: DealDateOption, b: DealDateOption): b
   if (!a.checkInDate || !b.checkInDate) return false;
   const aOut = a.isHourlyEvent ? a.checkInDate : (a.checkOutDate || a.checkInDate);
   const bOut = b.isHourlyEvent ? b.checkInDate : (b.checkOutDate || b.checkInDate);
-  const datesOverlap = a.checkInDate <= bOut && aOut >= b.checkInDate;
-  if (!datesOverlap) return false;
 
-  if (a.isHourlyEvent && b.isHourlyEvent && a.checkInDate === b.checkInDate) {
-    const aStart = timeToMinutes(a.eventStartTime, 10 * 60);
-    const aEnd = timeToMinutes(a.eventEndTime, 16 * 60);
-    const bStart = timeToMinutes(b.eventStartTime, 10 * 60);
-    const bEnd = timeToMinutes(b.eventEndTime, 16 * 60);
-    return aStart < bEnd && aEnd > bStart;
+  const aIsSingle = Boolean(a.isHourlyEvent) || aOut <= a.checkInDate;
+  const bIsSingle = Boolean(b.isHourlyEvent) || bOut <= b.checkInDate;
+
+  if (aIsSingle && bIsSingle) {
+    if (a.checkInDate !== b.checkInDate) return false;
+    if (a.isHourlyEvent && b.isHourlyEvent) {
+      const aStart = timeToMinutes(a.eventStartTime, 10 * 60);
+      const aEnd = timeToMinutes(a.eventEndTime, 16 * 60);
+      const bStart = timeToMinutes(b.eventStartTime, 10 * 60);
+      const bEnd = timeToMinutes(b.eventEndTime, 16 * 60);
+      return aStart < bEnd && aEnd > bStart;
+    }
+    return true;
   }
-  return true;
+
+  if (aIsSingle && !bIsSingle) {
+    return a.checkInDate >= b.checkInDate && a.checkInDate < bOut;
+  }
+
+  if (!aIsSingle && bIsSingle) {
+    return b.checkInDate >= a.checkInDate && b.checkInDate < aOut;
+  }
+
+  // Para eventos de varios días, si uno termina el mismo día que otro empieza (aOut === b.checkInDate), NO se traslapan.
+  return a.checkInDate < bOut && aOut > b.checkInDate;
 }
 
 export interface ContractedConflict {
@@ -102,7 +117,10 @@ export function getRemainingRoomsForHotelDate(
     if (d.noRoomsRequired) continue;
 
     const dOut = d.isHourlyEvent ? d.checkInDate : (d.checkOutDate || d.checkInDate);
-    const overlaps = checkIn <= dOut && effectiveOut >= d.checkInDate;
+    const overlaps =
+      effectiveOut <= checkIn
+        ? checkIn >= d.checkInDate && checkIn < dOut
+        : checkIn < dOut && effectiveOut > d.checkInDate;
     if (!overlaps) continue;
 
     (d.requestedRooms || []).forEach((r) => {

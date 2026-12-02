@@ -90,7 +90,11 @@ export function AvailabilityCheckerModal({
         return ranges
           .filter((r) => {
             const rOut = r.isHourlyEvent ? r.checkInDate : (r.checkOutDate || r.checkInDate);
-            return r.checkInDate <= queryDate && queryDate <= rOut;
+            if (r.isHourlyEvent || rOut <= r.checkInDate) {
+              return r.checkInDate === queryDate;
+            }
+            // Si el evento termina ese mismo día (check-out 12:00), el espacio queda disponible para nuevo evento
+            return r.checkInDate <= queryDate && queryDate < rOut;
           })
           .map((r) => ({ deal: d, range: r }));
       });
