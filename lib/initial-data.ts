@@ -60,7 +60,7 @@ export const HOTEL_SPACES: Record<string, HotelSpaceInfo[]> = {
     { id: 'tp-can-squ', name: 'Cancha de Squash', description: 'Capacidad: 30 personas', type: 'salon' },
     { id: 'tp-cas-clu', name: 'Casa Club', description: 'Capacidad: 30 personas', type: 'salon' },
     { id: 'tp-sal-imp', name: 'Salón Imperfecto', description: 'Capacidad: 80 personas', type: 'salon' },
-    { id: 'tp-res-inf', name: 'Restaurante Infinito', description: 'Capacidad: 60 personas', type: 'restaurante' }
+    { id: 'tp-res-inf', name: 'Restaurante Infinito', description: 'Capacidad: 100 personas', type: 'restaurante' }
   ],
   'Orgánico Valle de Bravo': [
     { id: 'vb-cas-clu', name: 'Casa Club', description: 'Capacidad: 40 personas', type: 'salon' },
@@ -76,7 +76,7 @@ export const HOTEL_SPACES: Record<string, HotelSpaceInfo[]> = {
   'Frontera 49 Roma Norte': [
     { id: 'f49-cow', name: 'Coworking', description: 'Capacidad: 40 personas', type: 'salon' },
     { id: 'f49-for-cul', name: 'Foro Cultural', description: 'Capacidad: 70 personas', type: 'salon' },
-    { id: 'f49-res-gar', name: 'Restaurante Garnachería Única', description: 'Capacidad: 50 personas', type: 'restaurante' },
+    { id: 'f49-res-gar', name: 'Restaurante Garnachería Única', description: 'Capacidad: 100 personas', type: 'restaurante' },
     { id: 'f49-ter', name: 'Terraza', description: 'Capacidad: 80 personas', type: 'terraza' }
   ],
   'Centro Cultural Quinta Soledad': [
@@ -96,7 +96,7 @@ export const HOTEL_SPACES: Record<string, HotelSpaceInfo[]> = {
   ],
   'Orgánico Veracruz': [
     { id: 'vr-pla-pri', name: 'Zona de Playa Privada', description: 'Bodas y eventos frente al mar en Costa Esmeralda', type: 'jardin' },
-    { id: 'vr-res-mue', name: 'Restaurante El Muelle', description: 'Cocina de mar y gastronomía local', type: 'restaurante' },
+    { id: 'vr-res-mue', name: 'Restaurante El Muelle', description: 'Capacidad: 100 personas · Cocina de mar y gastronomía local', type: 'restaurante' },
     { id: 'vr-poo-dec', name: 'Pool Deck & Alberca', description: 'Piscina exterior con tumbonas y palmeras', type: 'terraza' },
     { id: 'vr-jar-tro', name: 'Jardines Tropicales', description: 'Áreas verdes para cócteles y montajes al atardecer', type: 'jardin' },
     { id: 'vr-sui-pla', name: 'Suites de Playa', description: 'Hospedaje costero para eventos y retiros', type: 'hospedaje' }

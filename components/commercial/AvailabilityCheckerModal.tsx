@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { HotelDeal, DealDateOption } from '@/lib/types';
 import { HOTEL_PROPERTIES, HOTEL_SPACES } from '@/lib/initial-data';
-import { getLocalDateStr, formatDate, getDealAllDateRanges } from '@/lib/utils';
+import { getLocalDateStr, formatDate, getDealAllDateRanges, isSharedRestaurantSpace } from '@/lib/utils';
 
 interface AvailabilityCheckerModalProps {
   deals: HotelDeal[];
@@ -101,6 +101,16 @@ export function AvailabilityCheckerModal({
 
     const contractedEntries = matchingEntries.filter((e) => e.deal.stage === 'contratado');
     const quotedEntries = matchingEntries.filter((e) => e.deal.stage !== 'contratado');
+
+    if (isSharedRestaurantSpace(space.name)) {
+      return {
+        space,
+        status: 'free' as const,
+        freeSlots: ['Espacio compartido (Cap. 100 personas)'],
+        contractedEntries,
+        quotedEntries
+      };
+    }
 
     const hasFullDayBlock = contractedEntries.some((e) => !e.range.isHourlyEvent);
 

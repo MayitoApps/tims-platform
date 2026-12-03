@@ -53,6 +53,10 @@ export function doDealDateRangesOverlap(a: DealDateOption, b: DealDateOption): b
   return a.checkInDate < bOut && aOut > b.checkInDate;
 }
 
+export function isSharedRestaurantSpace(spaceName: string): boolean {
+  return spaceName.trim().toLowerCase().startsWith('restaurante');
+}
+
 export interface ContractedConflict {
   contractedDeal: HotelDeal;
   conflictingSpaces: string[];
@@ -85,7 +89,10 @@ export function findContractedConflicts(
     const overlaps = targetRanges.some((r) => doDealDateRangesOverlap(r, dPrimary));
     if (!overlaps) continue;
 
-    const conflictingSpaces = (d.selectedSpaces || []).filter((sp) => targetSpaces.includes(sp));
+    // Los restaurantes tienen capacidad de 100 personas y pueden compartirse entre eventos el mismo día
+    const conflictingSpaces = (d.selectedSpaces || []).filter(
+      (sp) => targetSpaces.includes(sp) && !isSharedRestaurantSpace(sp)
+    );
     if (conflictingSpaces.length > 0) {
       conflicts.push({ contractedDeal: d, conflictingSpaces });
     }
