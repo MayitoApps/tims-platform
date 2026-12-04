@@ -117,6 +117,9 @@ export function CommercialSection({
     writePersistedNavValue('tims_commercial_subview', safeView, 'commercial', safeView);
   }, [subView, isCurrentUserAdmin]);
   const [selectedHotelFilter, setSelectedHotelFilter] = useState('all');
+  const [selectedExecutiveFilter, setSelectedExecutiveFilter] = useState('all');
+  const [filterDateFrom, setFilterDateFrom] = useState('');
+  const [filterDateTo, setFilterDateTo] = useState('');
   const [eventSearchQuery, setEventSearchQuery] = useState('');
 
   const totalInvoicesCount = useMemo(() => {
@@ -347,21 +350,50 @@ export function CommercialSection({
     );
   };
 
+  const dealExecutiveOptions = useMemo(() => {
+    const names = new Set<string>();
+    deals.forEach((d) => {
+      if (d.assignedRep?.trim()) names.add(d.assignedRep.trim());
+    });
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [deals]);
+
+  const matchesCommercialFilters = (d: HotelDeal) => {
+    if (selectedHotelFilter !== 'all' && d.hotelName !== selectedHotelFilter) return false;
+    if (
+      selectedExecutiveFilter !== 'all' &&
+      (d.assignedRep || '').trim().toLowerCase() !== selectedExecutiveFilter.trim().toLowerCase()
+    ) {
+      return false;
+    }
+    const dealEnd = getDealEndDate(d);
+    if (filterDateFrom && dealEnd && dealEnd < filterDateFrom) return false;
+    if (filterDateTo && d.checkInDate && d.checkInDate > filterDateTo) return false;
+    return matchesEventSearch(d);
+  };
+
+  const hasActiveFilters =
+    selectedHotelFilter !== 'all' ||
+    selectedExecutiveFilter !== 'all' ||
+    Boolean(filterDateFrom) ||
+    Boolean(filterDateTo) ||
+    Boolean(eventSearchQuery.trim());
+
+  const clearAllCommercialFilters = () => {
+    setSelectedHotelFilter('all');
+    setSelectedExecutiveFilter('all');
+    setFilterDateFrom('');
+    setFilterDateTo('');
+    setEventSearchQuery('');
+  };
+
   const activeDeals = deals.filter((d) => !isDealConcluded(d));
   const concludedDealsAll = deals.filter((d) => isDealConcluded(d));
 
-  const filteredDeals = activeDeals.filter(
-    (d) =>
-      (selectedHotelFilter === 'all' || d.hotelName === selectedHotelFilter) &&
-      matchesEventSearch(d)
-  );
+  const filteredDeals = activeDeals.filter(matchesCommercialFilters);
 
   const filteredConcludedDeals = concludedDealsAll
-    .filter(
-      (d) =>
-        (selectedHotelFilter === 'all' || d.hotelName === selectedHotelFilter) &&
-        matchesEventSearch(d)
-    )
+    .filter(matchesCommercialFilters)
     .sort((a, b) => getDealEndDate(b).localeCompare(getDealEndDate(a)));
 
   // MANEJO DE COMENTARIOS Y NOTAS DE ADMINISTRADORES EN EVENTOS
@@ -1367,29 +1399,83 @@ export function CommercialSection({
         </div>
       </div>
 
-      {/* Hotel Filter & Action Bar (Para Pipeline, Tabla y Reportes) */}
+      {/* Hotel, Executive & Date Filter Bar (Para Pipeline, Tabla, Historial y Reportes) */}
       {subView !== 'calendario' && subView !== 'tareas' && subView !== 'facturas' && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">
-              Hotel:
-            </span>
-            <select
-              value={selectedHotelFilter}
-              onChange={(e) => setSelectedHotelFilter(e.target.value)}
-              className="text-xs bg-stone-50 border border-stone-200 rounded-lg px-3 py-1.5 text-stone-800 font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            >
-              <option value="all">Todas las 6 Propiedades</option>
-              {HOTEL_PROPERTIES.map((h) => (
-                <option key={h} value={h}>
-                  {h}
-                </option>
-              ))}
-            </select>
+        <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-stone-200 shadow-2xs space-y-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
+                Hotel:
+              </span>
+              <select
+                value={selectedHotelFilter}
+                onChange={(e) => setSelectedHotelFilter(e.target.value)}
+                className="min-h-[40px] sm:min-h-0 text-xs bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5 text-stone-800 font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              >
+                <option value="all">Todas las 6 Propiedades</option>
+                {HOTEL_PROPERTIES.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
+                Ejecutivo:
+              </span>
+              <select
+                value={selectedExecutiveFilter}
+                onChange={(e) => setSelectedExecutiveFilter(e.target.value)}
+                className="min-h-[40px] sm:min-h-0 text-xs bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5 text-stone-800 font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              >
+                <option value="all">Todos los Ejecutivos</option>
+                {dealExecutiveOptions.map((rep) => (
+                  <option key={rep} value={rep}>
+                    {rep}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
+                Fechas:
+              </span>
+              <input
+                type="date"
+                value={filterDateFrom}
+                onChange={(e) => setFilterDateFrom(e.target.value)}
+                aria-label="Filtrar desde fecha"
+                title="Desde fecha"
+                className="min-h-[40px] sm:min-h-0 text-xs bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5 text-stone-800 font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+              <span className="text-xs text-stone-400">–</span>
+              <input
+                type="date"
+                value={filterDateTo}
+                min={filterDateFrom || undefined}
+                onChange={(e) => setFilterDateTo(e.target.value)}
+                aria-label="Filtrar hasta fecha"
+                title="Hasta fecha"
+                className="min-h-[40px] sm:min-h-0 text-xs bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5 text-stone-800 font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAllCommercialFilters}
+                className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-bold cursor-pointer"
+              >
+                ✕ Limpiar filtros
+              </button>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <div className="relative w-full sm:w-64">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t border-stone-100">
+            <div className="relative w-full sm:w-72">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-xs pointer-events-none">
                 🔍
               </span>
