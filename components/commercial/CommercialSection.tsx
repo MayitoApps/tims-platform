@@ -1439,7 +1439,7 @@ export function CommercialSection({
                     setDraggedTaskId(null);
                     setDragOverTaskStage(null);
                   }}
-                  className={`mobile-kanban-col rounded-2xl border transition-all p-3.5 flex flex-col md:min-h-[500px] ${isOver
+                  className={`mobile-kanban-col rounded-2xl border transition-all p-3.5 flex flex-col md:min-h-[500px] md:max-h-[82vh] ${isOver
                     ? 'bg-emerald-50/80 border-emerald-400 ring-2 ring-emerald-300'
                     : 'bg-stone-50/80 border-stone-200'
                     }`}

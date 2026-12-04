@@ -1038,7 +1038,7 @@ export function MarketingSection({
                     }
                     setDraggedTaskId(null);
                   }}
-                  className={`mobile-kanban-col flex flex-col rounded-2xl p-3 border transition-all md:min-h-[460px] ${
+                  className={`mobile-kanban-col flex flex-col rounded-2xl p-3 border transition-all md:min-h-[460px] md:max-h-[82vh] ${
                     boardLayout === 'scroll' ? 'md:w-80 md:shrink-0' : 'md:w-full'
                   } ${
                     isOver

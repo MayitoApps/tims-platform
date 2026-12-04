@@ -869,7 +869,7 @@ export function SalesSection({
                     ref={(el) => {
                       salesColRefs.current[category.type] = el;
                     }}
-                    className={`bg-white border border-stone-200 rounded-3xl p-4 flex flex-col shadow-xs space-y-3 ${
+                    className={`bg-white border border-stone-200 rounded-3xl p-4 flex flex-col shadow-xs space-y-3 md:max-h-[82vh] ${
                       selectedCategory === 'all' ? 'mobile-kanban-col' : ''
                     }`}
                   >

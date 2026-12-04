@@ -58,16 +58,17 @@ body {
     flex-direction: column;
   }
 
-  .mobile-kanban-col-scroll {
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-
   .tap-target {
     min-height: 44px;
     min-width: 44px;
   }
+}
+
+.mobile-kanban-col-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .font-editorial {
