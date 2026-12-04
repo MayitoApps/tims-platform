@@ -10,7 +10,7 @@ import {
   matchesUserIdentity
 } from '@/lib/types';
 import { HOTEL_PROPERTIES } from '@/lib/initial-data';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, getLocalDateStr } from '@/lib/utils';
 
 interface SharedCalendarProps {
   mode: 'commercial' | 'marketing';
@@ -106,9 +106,17 @@ export function SharedCalendar({
     changeDate(new Date());
   };
 
+  const todayStr = getLocalDateStr();
+
   // STRICT SEPARATION: Commercial ONLY sees deals; Marketing ONLY sees campaigns + PR
+  // Eventos concluidos (fecha de término < hoy) desaparecen del calendario y pasan a Historial
   const items: CalendarItem[] = mode === 'commercial'
-    ? deals.map((d) => {
+    ? deals
+        .filter((d) => {
+          const endDate = d.isHourlyEvent || !d.checkOutDate ? d.checkInDate : d.checkOutDate;
+          return !endDate || endDate >= todayStr;
+        })
+        .map((d) => {
         const canManage =
           !currentUser ||
           userIsAdmin ||
