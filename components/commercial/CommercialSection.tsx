@@ -1012,6 +1012,25 @@ export function CommercialSection({
 
     if (!clientName.trim() || !company.trim()) return;
 
+    if (!checkIn || checkIn < todayStr) {
+      setConflictError('⛔ No se pueden dar de alta eventos en fechas del pasado. Selecciona hoy o una fecha futura.');
+      return;
+    }
+
+    const effectiveCheckOut = isHourlyEvent ? checkIn : checkOut;
+    if (!effectiveCheckOut || effectiveCheckOut < checkIn) {
+      setConflictError('⛔ La fecha de Check-out debe ser igual o posterior a la fecha de Check-in.');
+      return;
+    }
+
+    const hasPastAlternate = alternateDates.some(
+      (alt) => !alt.checkInDate || alt.checkInDate < todayStr || (!alt.isHourlyEvent && alt.checkOutDate && alt.checkOutDate < alt.checkInDate)
+    );
+    if (hasPastAlternate) {
+      setConflictError('⛔ Las opciones de fechas alternativas deben ser de hoy en adelante.');
+      return;
+    }
+
     const spacesToBook = selectedSpaces.length > 0 ? selectedSpaces : [availableSpaces[0]?.name || 'Área Principal'];
 
     const requestedRoomsList: RequestedRoomType[] = noRoomsRequired
@@ -1031,7 +1050,6 @@ export function CommercialSection({
     }
 
     const calculatedBalanceDue = finalPaymentStatus === 'liquidado' ? 0 : Math.max(0, totalValNum - depValNum);
-    const effectiveCheckOut = isHourlyEvent ? checkIn : checkOut;
 
     onAddDeal({
       clientName,
@@ -1103,9 +1121,10 @@ export function CommercialSection({
 
   const openAddDealModal = (targetDate?: string) => {
     setConflictError(null);
-    if (targetDate) {
-      setCheckIn(targetDate);
-      const parts = targetDate.split('-').map(Number);
+    const safeTargetDate = targetDate && targetDate >= todayStr ? targetDate : undefined;
+    if (safeTargetDate) {
+      setCheckIn(safeTargetDate);
+      const parts = safeTargetDate.split('-').map(Number);
       if (parts[0] && parts[1] && parts[2]) {
         const nextD = new Date(parts[0], parts[1] - 1, parts[2] + 2);
         setCheckOut(getLocalDateStr(nextD));
@@ -2599,6 +2618,7 @@ export function CommercialSection({
                     </label>
                     <input
                       type="date"
+                      min={todayStr}
                       value={checkIn}
                       onChange={(e) => {
                         const newCheckIn = e.target.value;
@@ -2621,6 +2641,7 @@ export function CommercialSection({
                       <label className="block text-stone-700 font-bold mb-1">Fecha Check-out</label>
                       <input
                         type="date"
+                        min={checkIn && checkIn >= todayStr ? checkIn : todayStr}
                         value={checkOut}
                         onChange={(e) => {
                           const newCheckOut = e.target.value;

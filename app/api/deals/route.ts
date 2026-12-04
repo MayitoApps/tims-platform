@@ -136,6 +136,14 @@ export async function POST(request: Request) {
       createdAt
     };
 
+    const mxToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+    if (!raw.id && deal.checkInDate < mxToday) {
+      return NextResponse.json(
+        { error: 'No se pueden dar de alta eventos en fechas del pasado.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     if (!sql) {
       // Offline/local fallback
       return NextResponse.json({ success: true, source: 'local', deal });
