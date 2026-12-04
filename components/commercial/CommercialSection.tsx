@@ -181,6 +181,7 @@ export function CommercialSection({
   const [viewingDeal, setViewingDeal] = useState<HotelDeal | null>(null);
   const [viewingTab, setViewingTab] = useState<'info' | 'comments' | 'invoices'>('info');
   const [dealCommentText, setDealCommentText] = useState('');
+  const [quickPaymentInput, setQuickPaymentInput] = useState('');
   const [quotationDeal, setQuotationDeal] = useState<HotelDeal | null>(null);
 
   // Auto-open deal if passed via selectedDealId (e.g. from Notifications)
@@ -385,6 +386,70 @@ export function CommercialSection({
     setFilterDateFrom('');
     setFilterDateTo('');
     setEventSearchQuery('');
+  };
+
+  const handleQuickDeposit = (deal: HotelDeal, addAmount: number) => {
+    if (!Number.isFinite(addAmount) || addAmount <= 0) return;
+    const currentPaid = deal.paymentStatus === 'liquidado' ? deal.totalValue : (deal.depositAmount || 0);
+    const nextPaid = deal.totalValue > 0 ? Math.min(deal.totalValue, currentPaid + addAmount) : currentPaid + addAmount;
+    const isNowSettled = deal.totalValue > 0 && nextPaid >= deal.totalValue;
+    const nextStatus: PaymentStatus = isNowSettled ? 'liquidado' : nextPaid > 0 ? 'anticipo_pagado' : 'pendiente';
+    const nextBalance = isNowSettled ? 0 : Math.max(0, deal.totalValue - nextPaid);
+
+    const logComment: TaskComment = {
+      id: `cmt-pay-${Date.now()}`,
+      authorName: currentUser?.name || 'Equipo Comercial',
+      authorEmail: currentUser?.email || 'direccion@grupoorganico.com',
+      authorAvatar: currentUser?.avatar,
+      text: isNowSettled
+        ? `✅ Abono registrado (+${formatCurrency(addAmount, deal.currency)}). Evento LIQUIDADO al 100% (${formatCurrency(nextPaid, deal.currency)}).`
+        : `💳 Abono registrado: +${formatCurrency(addAmount, deal.currency)} (Total abonado: ${formatCurrency(nextPaid, deal.currency)} · Saldo: ${formatCurrency(nextBalance, deal.currency)}).`,
+      createdAt: new Date().toLocaleDateString('es-MX', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    };
+
+    const updatedDeal: HotelDeal = {
+      ...deal,
+      depositAmount: nextPaid,
+      paymentStatus: nextStatus,
+      balanceDue: nextBalance,
+      comments: [...(deal.comments || []), logComment]
+    };
+    onUpdateDeal(updatedDeal);
+    setViewingDeal(updatedDeal);
+    setQuickPaymentInput('');
+  };
+
+  const handleQuickSettleDeal = (deal: HotelDeal) => {
+    const remaining = deal.paymentStatus === 'liquidado' ? 0 : Math.max(0, deal.totalValue - (deal.depositAmount || 0));
+    const logComment: TaskComment = {
+      id: `cmt-settle-${Date.now()}`,
+      authorName: currentUser?.name || 'Equipo Comercial',
+      authorEmail: currentUser?.email || 'direccion@grupoorganico.com',
+      authorAvatar: currentUser?.avatar,
+      text: `✅ Evento LIQUIDADO al 100% (Pago final de ${formatCurrency(remaining, deal.currency)} · Total: ${formatCurrency(deal.totalValue, deal.currency)}).`,
+      createdAt: new Date().toLocaleDateString('es-MX', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    };
+
+    const updatedDeal: HotelDeal = {
+      ...deal,
+      depositAmount: deal.totalValue,
+      paymentStatus: 'liquidado',
+      balanceDue: 0,
+      comments: [...(deal.comments || []), logComment]
+    };
+    onUpdateDeal(updatedDeal);
+    setViewingDeal(updatedDeal);
+    setQuickPaymentInput('');
   };
 
   const activeDeals = deals.filter((d) => !isDealConcluded(d));
@@ -2048,6 +2113,19 @@ export function CommercialSection({
                       <td className="py-3 px-4 text-stone-600">{deal.assignedRep}</td>
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          {deal.paymentStatus !== 'liquidado' && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setViewingTab('info');
+                                setViewingDeal(deal);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100 transition-colors flex items-center gap-1 cursor-pointer"
+                              title="Registrar anticipo o liquidar evento"
+                            >
+                              <span>💳</span> Cobrar
+                            </button>
+                          )}
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -4450,6 +4528,61 @@ export function CommercialSection({
                       </span>
                     </div>
                   </div>
+
+                  {viewingDeal.paymentStatus !== 'liquidado' && (
+                    <div className="pt-2.5 mt-1 border-t border-amber-200/80 space-y-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
+                        Acciones Rápidas de Pago (se suma al anticipo actual)
+                      </div>
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <div className="flex items-center gap-1.5 flex-1">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={quickPaymentInput}
+                            onChange={(e) => setQuickPaymentInput(formatMoneyInput(e.target.value))}
+                            onBlur={(e) => setQuickPaymentInput(formatMoneyInput(e.target.value, true))}
+                            placeholder="Monto a abonar (ej. 50,000.00)"
+                            className="w-full min-h-[40px] sm:min-h-0 border border-amber-300 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-stone-900 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleQuickDeposit(viewingDeal, parseMoneyInput(quickPaymentInput))}
+                            disabled={parseMoneyInput(quickPaymentInput) <= 0}
+                            className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-40 text-white text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                          >
+                            + Abonar
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => handleQuickDeposit(viewingDeal, Math.round(viewingDeal.totalValue * 0.3))}
+                            className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-bold cursor-pointer transition-colors"
+                            title="Sumar 30% del valor total"
+                          >
+                            +30%
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickDeposit(viewingDeal, Math.round(viewingDeal.totalValue * 0.5))}
+                            className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-bold cursor-pointer transition-colors"
+                            title="Sumar 50% del valor total"
+                          >
+                            +50%
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickSettleDeal(viewingDeal)}
+                            className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer transition-colors shadow-2xs"
+                          >
+                            ✓ Liquidar 100%
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Aviso de conflicto si otro evento ya firmó contrato en el mismo espacio/fecha */}
