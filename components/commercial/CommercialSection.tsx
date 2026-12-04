@@ -24,7 +24,6 @@ import { HOTEL_PROPERTIES, HOTEL_SPACES, HOTEL_ROOM_TYPES } from '@/lib/initial-
 import { formatCurrency, formatDate, formatMoneyInput, parseMoneyInput, getHotelDealStageBadge, getDealCategoryLabel, safeExternalUrl, getLocalDateStr, calculateProgressPercent, readPersistedNavValue, writePersistedNavValue, findContractedConflicts, getDealAllDateRanges, doDealDateRangesOverlap, getRemainingRoomsForHotelDate, validateContractedRoomCapacity } from '@/lib/utils';
 import { SharedCalendar } from '@/components/SharedCalendar';
 import { QuotationPrintModal } from './QuotationPrintModal';
-import { AvailabilityCheckerModal } from './AvailabilityCheckerModal';
 import { InvoicesTab } from './InvoicesTab';
 import { CommercialMetricsTab } from './CommercialMetricsTab';
 import { ExpedientesTab } from './ExpedientesTab';
@@ -96,10 +95,10 @@ export function CommercialSection({
   const isCurrentUserAdmin = isUserAdmin(currentUser);
   const calendarDeals = allDealsForCalendar || deals;
 
-  const [subView, setSubView] = useState<'pipeline' | 'tareas' | 'calendario' | 'tabla' | 'expedientes' | 'reporte' | 'facturas'>(() =>
+  const [subView, setSubView] = useState<'pipeline' | 'tareas' | 'calendario' | 'tabla' | 'historial' | 'expedientes' | 'reporte' | 'facturas'>(() =>
     readPersistedNavValue(
       'tims_commercial_subview',
-      ['pipeline', 'tareas', 'calendario', 'tabla', 'expedientes', 'reporte', 'facturas'] as const,
+      ['pipeline', 'tareas', 'calendario', 'tabla', 'historial', 'expedientes', 'reporte', 'facturas'] as const,
       'pipeline',
       1,
       'commercial'
@@ -114,6 +113,7 @@ export function CommercialSection({
     writePersistedNavValue('tims_commercial_subview', subView, 'commercial', subView);
   }, [subView, isCurrentUserAdmin]);
   const [selectedHotelFilter, setSelectedHotelFilter] = useState('all');
+  const [eventSearchQuery, setEventSearchQuery] = useState('');
 
   const totalInvoicesCount = useMemo(() => {
     return deals.reduce((acc, d) => acc + (d.invoices?.length || 0), 0);
@@ -175,7 +175,6 @@ export function CommercialSection({
   const [viewingTab, setViewingTab] = useState<'info' | 'comments' | 'invoices'>('info');
   const [dealCommentText, setDealCommentText] = useState('');
   const [quotationDeal, setQuotationDeal] = useState<HotelDeal | null>(null);
-  const [isCheckerOpen, setIsCheckerOpen] = useState(false);
 
   // Auto-open deal if passed via selectedDealId (e.g. from Notifications)
   useEffect(() => {
@@ -327,9 +326,39 @@ export function CommercialSection({
     setConflictError(null);
   };
 
-  const filteredDeals = deals.filter(
-    (d) => selectedHotelFilter === 'all' || d.hotelName === selectedHotelFilter
+  const getDealEndDate = (d: HotelDeal) =>
+    d.isHourlyEvent || !d.checkOutDate ? d.checkInDate : d.checkOutDate;
+  const isDealConcluded = (d: HotelDeal) => {
+    const endDate = getDealEndDate(d);
+    return Boolean(endDate && endDate < todayStr);
+  };
+
+  const normalizedSearch = eventSearchQuery.trim().toLowerCase();
+  const matchesEventSearch = (d: HotelDeal) => {
+    if (!normalizedSearch) return true;
+    return (
+      d.companyOrAgency.toLowerCase().includes(normalizedSearch) ||
+      (d.clientName || '').toLowerCase().includes(normalizedSearch) ||
+      (d.code || '').toLowerCase().includes(normalizedSearch)
+    );
+  };
+
+  const activeDeals = deals.filter((d) => !isDealConcluded(d));
+  const concludedDealsAll = deals.filter((d) => isDealConcluded(d));
+
+  const filteredDeals = activeDeals.filter(
+    (d) =>
+      (selectedHotelFilter === 'all' || d.hotelName === selectedHotelFilter) &&
+      matchesEventSearch(d)
   );
+
+  const filteredConcludedDeals = concludedDealsAll
+    .filter(
+      (d) =>
+        (selectedHotelFilter === 'all' || d.hotelName === selectedHotelFilter) &&
+        matchesEventSearch(d)
+    )
+    .sort((a, b) => getDealEndDate(b).localeCompare(getDealEndDate(a)));
 
   // MANEJO DE COMENTARIOS Y NOTAS DE ADMINISTRADORES EN EVENTOS
   const handleAddDealComment = (e: React.FormEvent) => {
@@ -1089,15 +1118,6 @@ export function CommercialSection({
     setIsDealModalOpen(true);
   };
 
-  const handleBookAvailable = (targetHotel: string, targetIn: string, targetOut: string, targetSpaces: string[]) => {
-    setHotel(targetHotel);
-    setCheckIn(targetIn);
-    setCheckOut(targetOut);
-    setSelectedSpaces(targetSpaces);
-    setConflictError(null);
-    setIsDealModalOpen(true);
-  };
-
   const uploadContractFile = async (
     file: File,
     onDone: (url: string, fileName: string) => void
@@ -1238,7 +1258,7 @@ export function CommercialSection({
                 : 'text-white/80 hover:text-white hover:bg-white/10'
                 }`}
             >
-              Pipeline Grupos ({deals.length})
+              Pipeline Grupos ({activeDeals.length})
             </button>
             <button
               onClick={() => setSubView('tareas')}
@@ -1266,6 +1286,20 @@ export function CommercialSection({
                 }`}
             >
               Tabla de Negociaciones
+            </button>
+            <button
+              onClick={() => setSubView('historial')}
+              className={`px-3.5 py-2 rounded-lg transition-all flex items-center gap-1.5 ${subView === 'historial'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
+                }`}
+            >
+              <span>🗂️ Historial</span>
+              {concludedDealsAll.length > 0 && (
+                <span className="text-[10px] bg-stone-600 text-white font-bold px-1.5 py-0.5 rounded-full">
+                  {concludedDealsAll.length}
+                </span>
+              )}
             </button>
             <button
               onClick={() => setSubView('expedientes')}
@@ -1331,16 +1365,33 @@ export function CommercialSection({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setIsCheckerOpen(true)}
-              className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold transition-all border border-stone-300 flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <span>🔍 Consultar Disponibilidad</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="relative w-full sm:w-64">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-xs pointer-events-none">
+                🔍
+              </span>
+              <input
+                type="search"
+                value={eventSearchQuery}
+                onChange={(e) => setEventSearchQuery(e.target.value)}
+                placeholder="Buscar evento por nombre..."
+                aria-label="Buscar evento por nombre"
+                className="w-full min-h-[44px] sm:min-h-0 pl-8 pr-8 py-2 rounded-xl bg-stone-50 border border-stone-300 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:ring-2 focus:ring-emerald-500 focus:bg-white focus:outline-none"
+              />
+              {eventSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setEventSearchQuery('')}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs font-bold cursor-pointer"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
             <button
               onClick={() => openAddDealModal()}
-              className="w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>+ Nuevo Grupo / Cotización con Espacios</span>
             </button>
@@ -1934,6 +1985,167 @@ export function CommercialSection({
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-VIEW 3: HISTORIAL DE EVENTOS CONCLUIDOS */}
+      {subView === 'historial' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                Eventos Concluidos
+              </div>
+              <div className="text-2xl font-bold text-stone-900 mt-1 font-mono">
+                {filteredConcludedDeals.length}
+              </div>
+              <div className="text-[11px] text-stone-500 mt-0.5">
+                Eventos cuya fecha de término ya pasó
+              </div>
+            </div>
+            <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                Realizados (Contratados)
+              </div>
+              <div className="text-2xl font-bold text-emerald-800 mt-1 font-mono">
+                {filteredConcludedDeals.filter((d) => d.stage === 'contratado').length}
+              </div>
+              <div className="text-[11px] text-stone-500 mt-0.5">
+                Con contrato firmado concluido
+              </div>
+            </div>
+            <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                Valor Histórico Contratado
+              </div>
+              <div className="text-2xl font-bold text-stone-900 mt-1 font-mono">
+                {formatCurrency(
+                  filteredConcludedDeals
+                    .filter((d) => d.stage === 'contratado')
+                    .reduce((acc, d) => acc + (d.totalValue || 0), 0),
+                  'MXN'
+                )}
+              </div>
+              <div className="text-[11px] text-stone-500 mt-0.5">
+                Suma de eventos concluidos contratados
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-xs">
+            {filteredConcludedDeals.length === 0 ? (
+              <div className="p-10 text-center space-y-2">
+                <div className="text-3xl">🗂️</div>
+                <p className="text-sm font-bold text-stone-800">
+                  No hay eventos concluidos en el historial
+                </p>
+                <p className="text-xs text-stone-500 max-w-md mx-auto">
+                  Cuando un evento supere su fecha de término, desaparecerá automáticamente del Pipeline y de la Tabla de Negociaciones para conservar aquí su registro completo.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-stone-50 border-b border-stone-200 text-stone-500 font-bold uppercase text-[10px] tracking-wider">
+                      <th className="py-3 px-4">Código</th>
+                      <th className="py-3 px-4">Evento / Empresa</th>
+                      <th className="py-3 px-4">Hotel & Espacios</th>
+                      <th className="py-3 px-4">Fechas & Pax</th>
+                      <th className="py-3 px-4">Estatus Final</th>
+                      <th className="py-3 px-4">Valor & RN</th>
+                      <th className="py-3 px-4">Ejecutivo</th>
+                      <th className="py-3 px-4 text-right">Detalle</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {filteredConcludedDeals.map((deal) => {
+                      const badge = getHotelDealStageBadge(deal.stage);
+                      const catInfo = getDealCategoryLabel(deal.category);
+                      return (
+                        <tr
+                          key={deal.id}
+                          onClick={() => setViewingDeal(deal)}
+                          className="hover:bg-stone-50/90 transition-colors cursor-pointer"
+                        >
+                          <td className="py-3 px-4 font-mono font-bold text-stone-500 whitespace-nowrap">
+                            <div>{deal.code}</div>
+                            <span className={`inline-block mt-1 text-[9px] font-sans font-bold px-1.5 py-0.5 rounded border ${catInfo.badge}`}>
+                              {catInfo.label}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-bold text-stone-900">{deal.companyOrAgency}</div>
+                            <div className="text-[11px] text-stone-500">{deal.clientName}</div>
+                            {deal.notes && (
+                              <div className="text-[10px] text-stone-400 line-clamp-1 mt-0.5" title={deal.notes}>
+                                {deal.notes}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-bold text-emerald-800">{deal.hotelName}</div>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {(deal.selectedSpaces || []).map((sp, idx) => (
+                                <span
+                                  key={idx}
+                                  className="text-[9px] bg-stone-100 text-stone-700 border border-stone-200 px-1.5 py-0.5 rounded font-semibold"
+                                >
+                                  {sp}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap text-stone-700">
+                            <div className="font-semibold">
+                              {formatDate(deal.checkInDate)}
+                              {!deal.isHourlyEvent && deal.checkOutDate && deal.checkOutDate !== deal.checkInDate
+                                ? ` → ${formatDate(deal.checkOutDate)}`
+                                : ''}
+                            </div>
+                            <div className="text-[10px] text-stone-500">
+                              {deal.isHourlyEvent && deal.eventStartTime
+                                ? `⏰ ${deal.eventStartTime}–${deal.eventEndTime || ''}`
+                                : ''}
+                              {deal.attendeesCount ? ` · 👥 ${deal.attendeesCount} pax` : ''}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${badge.bg} ${badge.text} ${badge.border}`}>
+                              {badge.label}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap font-mono">
+                            <div className="font-bold text-stone-900">
+                              {formatCurrency(deal.totalValue, deal.currency)}
+                            </div>
+                            <div className="text-[10px] text-stone-500">
+                              {deal.noRoomsRequired ? 'Sin habitaciones' : `${deal.roomNights} RN`}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-stone-700 font-medium whitespace-nowrap">
+                            {deal.assignedRep}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setViewingDeal(deal);
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[11px] font-bold cursor-pointer"
+                            >
+                              Ver lo que fue →
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -4764,15 +4976,6 @@ export function CommercialSection({
           deal={quotationDeal}
           onClose={() => setQuotationDeal(null)}
           onUpdateDeal={onUpdateDeal}
-        />
-      )}
-
-      {/* MODAL BUSCADOR RÁPIDO DE DISPONIBILIDAD */}
-      {isCheckerOpen && (
-        <AvailabilityCheckerModal
-          deals={calendarDeals}
-          onClose={() => setIsCheckerOpen(false)}
-          onBookAvailable={handleBookAvailable}
         />
       )}
 
