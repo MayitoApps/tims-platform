@@ -1367,7 +1367,7 @@ export function SalesSection({
       {/* MODAL DETALLADO DE EJECUTIVO & TAREA (AL HACER CLIC EN SU TARJETA) */}
       {activeModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             {/* Encabezado del modal */}
             {(() => {
               const categoryDef = SALES_TASK_CATEGORIES.find((c) => c.type === activeModal.categoryType)!;

@@ -1615,7 +1615,7 @@ export function MarketingSection({
       {/* MODAL: NUEVA CAMPAÑA */}
       {isCampaignModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-lg p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[94dvh] sm:max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <h3 className="font-editorial text-2xl font-bold text-stone-900">
                 Nueva Campaña de Marketing Hotelero
@@ -1937,7 +1937,7 @@ export function MarketingSection({
       {/* MODAL: NUEVO REQUERIMIENTO DE MARKETING */}
       {isTaskModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <div>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold border border-purple-200 mb-1">
@@ -2185,7 +2185,7 @@ export function MarketingSection({
       {/* MODAL: EDITAR REQUERIMIENTO DE MARKETING */}
       {isEditTaskModalOpen && editingTask && (
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-bold text-purple-800 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
@@ -2487,8 +2487,8 @@ export function MarketingSection({
 
       {/* MODAL: EDITAR CAMPAÑA */}
       {isEditCampaignModalOpen && editingCampaign && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-lg p-6 sm:p-8 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-bold text-rose-800 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
@@ -3056,7 +3056,7 @@ export function MarketingSection({
       {/* ========================================================================= */}
       {viewingTask && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-stone-200 pb-3">
               <div className="space-y-1">
@@ -3441,7 +3441,7 @@ export function MarketingSection({
       {/* ========================================================================= */}
       {viewingCampaign && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-stone-200 pb-3">
               <div className="space-y-1">
@@ -3792,8 +3792,8 @@ export function MarketingSection({
       {/* MODAL 3: VER PUBLICACIÓN / PR EN GRANDE                                  */}
       {/* ========================================================================= */}
       {viewingPub && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-6 sm:p-8 space-y-6">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-6 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             <div className="flex items-start justify-between border-b border-stone-200 pb-3">
               <div className="space-y-1">
                 <span className="uppercase text-[10px] font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
@@ -3891,7 +3891,7 @@ export function MarketingSection({
       {/* ========================================================================= */}
       {viewingBrief && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-6 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-6 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             <div className="flex items-start justify-between border-b border-stone-200 pb-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">

@@ -409,8 +409,8 @@ export function ExpedientesTab({
 
       {/* MODAL EXPEDIENTE DEL EVENTO */}
       {activeDeal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6 sm:p-8 space-y-5">
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-6">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5">
             <div className="flex items-start justify-between gap-4 border-b border-stone-200 pb-4">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">

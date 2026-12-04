@@ -2208,7 +2208,7 @@ export function CommercialSection({
       {/* MODAL: NUEVA COTIZACIÓN / RFP CON PREVENCIÓN DE CONFLICTO DE FECHAS */}
       {isDealModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <div>
                 <h3 className="font-editorial text-2xl font-bold text-stone-900">
@@ -2480,7 +2480,7 @@ export function CommercialSection({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-stone-700 font-bold mb-1">Valor Total Estimado</label>
                   <input
@@ -2611,7 +2611,7 @@ export function CommercialSection({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-stone-700 font-bold mb-1">
                       {isHourlyEvent ? 'Fecha del Evento' : 'Fecha Check-in'}
@@ -3020,7 +3020,7 @@ export function CommercialSection({
       {/* MODAL: EDITAR EVENTO / COTIZACIÓN */}
       {isEditModalOpen && editingDeal && (
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -4004,7 +4004,7 @@ export function CommercialSection({
       {/* MODAL: VER DETALLE COMPLETO DEL EVENTO EN GRANDE */}
       {viewingDeal && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-6 max-h-[94dvh] sm:max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-6 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
             {/* Encabezado */}
             <div className="flex items-start justify-between border-b border-stone-200 pb-4">
               <div className="space-y-1">
@@ -5002,8 +5002,8 @@ export function CommercialSection({
 
       {/* MODAL CREAR NUEVA TAREA COMERCIAL */}
       {isTaskModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[94dvh] sm:max-h-[90vh] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl border border-stone-200">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[92dvh] sm:max-h-[90vh] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden overscroll-contain shadow-2xl border border-stone-200">
             <div className="p-6 border-b border-stone-200 flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-stone-900">📌 Nueva Tarea Comercial</h3>
@@ -5181,8 +5181,8 @@ export function CommercialSection({
 
       {/* MODAL VER DETALLE, EDITAR Y COMENTARIOS DE TAREA COMERCIAL */}
       {viewingTask && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[94dvh] sm:max-h-[92vh] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto shadow-2xl border border-stone-200 flex flex-col">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[90vh] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden overscroll-contain shadow-2xl border border-stone-200 flex flex-col">
             {/* Header */}
             <div className="p-6 border-b border-stone-200 flex items-start justify-between gap-4">
               <div className="space-y-1">
