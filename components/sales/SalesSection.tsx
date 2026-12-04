@@ -38,6 +38,10 @@ function getDaysAgoStr(days: number): string {
   return getLocalDateStr(d);
 }
 
+function nextFolioCode(): string {
+  return `COT-${Date.now().toString().slice(-4)}`;
+}
+
 export function SalesSection({
   activities = [],
   currentUser,
@@ -327,7 +331,7 @@ export function SalesSection({
     setClientFeedback('');
     setNextDate('');
     setEvidenceUrl('');
-    setFolio(`COT-${Date.now().toString().slice(-4)}`);
+    setFolio(nextFolioCode());
     setHotel(HOTEL_PROPERTIES[0]);
     setEventDates('');
     setQuantity('1');

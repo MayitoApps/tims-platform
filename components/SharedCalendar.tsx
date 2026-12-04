@@ -75,19 +75,15 @@ export function SharedCalendar({
   const [activeItemModal, setActiveItemModal] = useState<CalendarItem | null>(null);
   const [activeDayModal, setActiveDayModal] = useState<{ dayNum: number; dateStr: string; items: CalendarItem[] } | null>(null);
 
-  useEffect(() => {
-    if (calendarDate) {
-      setCurrentDate(calendarDate);
-    }
-  }, [calendarDate]);
+  const activeDate = calendarDate || currentDate;
 
   const changeDate = (newD: Date) => {
     setCurrentDate(newD);
     onCalendarDateChange?.(newD);
   };
 
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
+  const year = activeDate.getFullYear();
+  const month = activeDate.getMonth();
 
   const monthNames = [
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',

@@ -22,15 +22,15 @@ export async function GET(request: Request) {
       ORDER BY name ASC;
     `;
 
-    const users: (UserProfile & { lastLogin?: string })[] = rows.map((r: any) => ({
-      id: r.id,
-      name: r.name,
-      email: r.email,
-      avatar: r.avatar || undefined,
-      role: r.role || 'sales',
-      initials: r.initials,
-      department: r.department || undefined,
-      lastLogin: r.last_login
+    const users: (UserProfile & { lastLogin?: string })[] = rows.map((r: Record<string, unknown>) => ({
+      id: String(r.id),
+      name: String(r.name),
+      email: String(r.email),
+      avatar: r.avatar ? String(r.avatar) : undefined,
+      role: (r.role as UserProfile['role']) || 'sales',
+      initials: String(r.initials),
+      department: r.department ? String(r.department) : undefined,
+      lastLogin: r.last_login ? String(r.last_login) : undefined
     }));
 
     return NextResponse.json(

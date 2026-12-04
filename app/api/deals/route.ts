@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getDb, ensureTables, mapRowToDeal } from '@/lib/db';
-import { INITIAL_DEALS } from '@/lib/initial-data';
+import { INITIAL_DEALS, HOTEL_ROOM_TYPES } from '@/lib/initial-data';
 import { HotelDeal, TEAM_USERS_DIRECTORY, isUserAdmin, matchesUserIdentity } from '@/lib/types';
 import { requireAuthSession, NO_STORE_HEADERS } from '@/lib/auth';
+import { findContractedConflicts, validateContractedRoomCapacity } from '@/lib/utils';
 
 
 export async function GET() {
@@ -150,6 +151,30 @@ export async function POST(request: Request) {
     }
 
     await ensureTables();
+
+    if (deal.stage === 'contratado') {
+      const allRows = await sql`SELECT * FROM hotel_deals;`;
+      const allDeals = allRows.map(mapRowToDeal);
+      const conflicts = findContractedConflicts(deal, allDeals);
+      if (conflicts.length > 0) {
+        return NextResponse.json(
+          {
+            error: `Conflicto de contrato: los espacios (${conflicts[0].conflictingSpaces.join(', ')}) ya están contratados en esas fechas.`
+          },
+          { status: 409, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const roomError = validateContractedRoomCapacity(
+        deal,
+        HOTEL_ROOM_TYPES[deal.hotelName] || [],
+        allDeals
+      );
+      if (roomError) {
+        return NextResponse.json({ error: roomError }, { status: 409, headers: NO_STORE_HEADERS });
+      }
+    }
+
     await sql`
       INSERT INTO hotel_deals (
         id, code, client_name, company_or_agency, hotel_name, category,

@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
-import { getDb, ensureTables } from '@/lib/db';
+import { getDb, ensureTables, mapRowToDeal } from '@/lib/db';
 import { requireAuthSession, requireAdminSession } from '@/lib/auth';
 import { HotelDeal, isUserAdmin, matchesUserIdentity } from '@/lib/types';
+import { HOTEL_ROOM_TYPES } from '@/lib/initial-data';
+import { findContractedConflicts, validateContractedRoomCapacity } from '@/lib/utils';
 
 
 export async function PUT(
@@ -23,13 +25,43 @@ export async function PUT(
 
     await ensureTables();
 
-    if (!isUserAdmin(session)) {
-      const existing = await sql`SELECT assigned_email, assigned_rep FROM hotel_deals WHERE id = ${id} LIMIT 1;`;
-      if (existing.length === 0) {
-        return NextResponse.json({ success: false, error: 'Evento no encontrado' }, { status: 404 });
+    const existingRows = await sql`SELECT * FROM hotel_deals WHERE id = ${id} LIMIT 1;`;
+    if (existingRows.length === 0) {
+      return NextResponse.json({ success: false, error: 'Evento no encontrado' }, { status: 404 });
+    }
+
+    const existingDeal = mapRowToDeal(existingRows[0]);
+    if (!isUserAdmin(session) && !matchesUserIdentity(session, existingDeal.assignedEmail, existingDeal.assignedRep)) {
+      return NextResponse.json({ success: false, error: 'No puedes modificar eventos de otro compañero.' }, { status: 403 });
+    }
+
+    const candidateDeal: HotelDeal = {
+      ...existingDeal,
+      ...updates,
+      id
+    };
+
+    if (candidateDeal.stage === 'contratado') {
+      const allRows = await sql`SELECT * FROM hotel_deals;`;
+      const allDeals = allRows.map(mapRowToDeal);
+      const conflicts = findContractedConflicts(candidateDeal, allDeals);
+      if (conflicts.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Conflicto de contrato: los espacios (${conflicts[0].conflictingSpaces.join(', ')}) ya están contratados en esas fechas.`
+          },
+          { status: 409 }
+        );
       }
-      if (!matchesUserIdentity(session, existing[0].assigned_email, existing[0].assigned_rep)) {
-        return NextResponse.json({ success: false, error: 'No puedes modificar eventos de otro compañero.' }, { status: 403 });
+
+      const roomError = validateContractedRoomCapacity(
+        candidateDeal,
+        HOTEL_ROOM_TYPES[candidateDeal.hotelName] || [],
+        allDeals
+      );
+      if (roomError) {
+        return NextResponse.json({ success: false, error: roomError }, { status: 409 });
       }
     }
 
@@ -86,7 +118,7 @@ export async function PUT(
   } catch (error) {
     console.error('Error updating deal in DB:', error);
     return NextResponse.json(
-      { success: false, error: (error as Error).message },
+      { success: false, error: 'Error interno al actualizar el evento.' },
       { status: 500 }
     );
   }

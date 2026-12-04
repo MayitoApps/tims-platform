@@ -22,7 +22,7 @@ No obstante, se identificaron **1 hallazgo Crítico**, **3 Altos**, **5 Medios**
 
 | Severidad | ID | Archivo y Línea | Descripción del Riesgo | Estado |
 | :--- | :--- | :--- | :--- | :--- |
-| **Crítica** | SEC-01 | `lib/auth.ts:22-31` | **Secreto HMAC hardcodeado como fallback en producción.** Si `AUTH_SECRET` no está definida en Vercel, `getSecretKey()` usa `'tims-hospitality-platform-secure-jwt-hmac-secret-2026'`, permitiendo forjar cookies de sesión de administrador. | **Pendiente manual** (requiere variable de entorno en Vercel) |
+| **Crítica** | SEC-01 | `lib/auth.ts:22-31` | **Secreto HMAC hardcodeado como fallback en producción.** Si `AUTH_SECRET` no está definida en Vercel, `getSecretKey()` usa un fallback inseguro, permitiendo forjar cookies de sesión de administrador. | **Corregido** (`AUTH_SECRET` confirmada en Vercel y fallback eliminado en producción) |
 | **Alta** | SEC-02 | `next.config.ts:3-28` | **Ausencia de `Content-Security-Policy (CSP)`.** Sin CSP, cualquier vector XSS o script inyectado podría ejecutarse sin restricción de orígenes. | **Corregido automáticamente** |
 | **Alta** | SEC-03 | `app/api/notifications/route.ts:123-148` | **IDOR en `PATCH /api/notifications`.** Cualquier usuario autenticado podía marcar como leída la notificación de otro usuario enviando su `id`; además, un admin con `all: true` marcaba leídas las notificaciones de todos los usuarios. | **Corregido automáticamente** |
 | **Alta** | SEC-04 | `package.json` / `npm audit` | **Dependencias con vulnerabilidades conocidas:** `cross-spawn` (7.0.0–7.0.6, Crítica) y `zod` (<4.6.6 dentro de `@vercel/blob` / `@vercel/oidc`, Alta). | **Pendiente manual** (ver pasos de remediación) |

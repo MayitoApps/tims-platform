@@ -23,9 +23,9 @@ function getSecretKey(): string {
   const secret = process.env.AUTH_SECRET;
   if (!secret) {
     if (process.env.NODE_ENV === 'production') {
-      console.warn('[SECURITY WARNING] AUTH_SECRET no está configurada en las variables de entorno de producción. Se recomienda definirla en Vercel.');
+      throw new Error('AUTH_SECRET debe estar configurada en producción.');
     }
-    return 'tims-hospitality-platform-secure-jwt-hmac-secret-2026';
+    return 'tims-dev-local-only-secret';
   }
   return secret;
 }

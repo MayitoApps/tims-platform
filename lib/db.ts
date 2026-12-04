@@ -2,6 +2,9 @@ import { neon, NeonQueryFunction } from '@neondatabase/serverless';
 import { HotelDeal, MarketingTask, MarketingCampaign, ContentPublication, CreativeBrief, CommercialTask, SalesActivity, TEAM_USERS_DIRECTORY } from './types';
 import { INITIAL_DEALS, INITIAL_MARKETING_TASKS, INITIAL_CAMPAIGNS, INITIAL_PUBLICATIONS, INITIAL_BRIEFS } from './initial-data';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type DbRow = Record<string, any>;
+
 // Helper to get neon SQL client
 export function getDb(): NeonQueryFunction<false, false> | null {
   const url =
@@ -298,7 +301,7 @@ export async function ensureTables(): Promise<boolean> {
       // Conservar avatares de Google existentes para correos que permanecen en la plantilla oficial
       const prevRows = await sql`SELECT LOWER(email) AS email, avatar FROM user_profiles WHERE avatar IS NOT NULL;`;
       const avatarMap = new Map<string, string>();
-      prevRows.forEach((r: any) => {
+      prevRows.forEach((r: DbRow) => {
         if (r.email && r.avatar) avatarMap.set(String(r.email).toLowerCase().trim(), String(r.avatar));
       });
 
@@ -362,7 +365,7 @@ return initializingPromise;
 }
 
 // Convert DB row to HotelDeal interface
-export function mapRowToDeal(row: any): HotelDeal {
+export function mapRowToDeal(row: DbRow): HotelDeal {
   const totalValue = Number(row.total_value) || 0;
   const depositAmount = Number(row.deposit_amount) || 0;
   return {
@@ -407,7 +410,7 @@ export function mapRowToDeal(row: any): HotelDeal {
 }
 
 // Convert DB row to MarketingTask interface
-export function mapRowToMarketingTask(row: any): MarketingTask {
+export function mapRowToMarketingTask(row: DbRow): MarketingTask {
   return {
     id: row.id,
     code: row.code,
@@ -432,7 +435,7 @@ export function mapRowToMarketingTask(row: any): MarketingTask {
 }
 
 // Convert DB row to MarketingCampaign interface
-export function mapRowToCampaign(row: any): MarketingCampaign {
+export function mapRowToCampaign(row: DbRow): MarketingCampaign {
   return {
     id: row.id,
     code: row.code,
@@ -455,7 +458,7 @@ export function mapRowToCampaign(row: any): MarketingCampaign {
 }
 
 // Convert DB row to ContentPublication interface
-export function mapRowToPublication(row: any): ContentPublication {
+export function mapRowToPublication(row: DbRow): ContentPublication {
   return {
     id: row.id,
     title: row.title,
@@ -469,7 +472,7 @@ export function mapRowToPublication(row: any): ContentPublication {
 }
 
 // Convert DB row to CreativeBrief interface
-export function mapRowToBrief(row: any): CreativeBrief {
+export function mapRowToBrief(row: DbRow): CreativeBrief {
   return {
     id: row.id,
     title: row.title,
@@ -485,7 +488,7 @@ export function mapRowToBrief(row: any): CreativeBrief {
 }
 
 // Convert DB row to CommercialTask interface
-export function mapRowToCommercialTask(row: any): CommercialTask {
+export function mapRowToCommercialTask(row: DbRow): CommercialTask {
   return {
     id: row.id,
     code: row.code,
@@ -506,7 +509,7 @@ export function mapRowToCommercialTask(row: any): CommercialTask {
 }
 
 // Convert DB row to SalesActivity interface
-export function mapRowToSalesActivity(row: any): SalesActivity {
+export function mapRowToSalesActivity(row: DbRow): SalesActivity {
   return {
     id: row.id,
     type: row.type,

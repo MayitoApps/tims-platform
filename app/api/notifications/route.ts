@@ -21,18 +21,18 @@ export async function GET() {
       LIMIT 100;
     `;
 
-    let notifications: AppNotification[] = rows.map((r: any) => ({
-      id: r.id,
-      title: r.title,
-      message: r.message,
-      type: r.type,
-      targetEmail: r.target_email || undefined,
-      targetName: r.target_name || undefined,
-      authorName: r.author_name || undefined,
-      authorEmail: r.author_email || undefined,
-      linkSection: r.link_section || 'marketing',
-      targetId: r.target_id || undefined,
-      createdAt: r.created_at,
+    let notifications: AppNotification[] = rows.map((r: Record<string, unknown>) => ({
+      id: String(r.id),
+      title: String(r.title),
+      message: String(r.message),
+      type: r.type as AppNotification['type'],
+      targetEmail: r.target_email ? String(r.target_email) : undefined,
+      targetName: r.target_name ? String(r.target_name) : undefined,
+      authorName: r.author_name ? String(r.author_name) : undefined,
+      authorEmail: r.author_email ? String(r.author_email) : undefined,
+      linkSection: (r.link_section as AppNotification['linkSection']) || 'marketing',
+      targetId: r.target_id ? String(r.target_id) : undefined,
+      createdAt: String(r.created_at || ''),
       read: Boolean(r.read)
     }));
 

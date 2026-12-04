@@ -74,6 +74,12 @@ export const getDealRealIncome = (deal: HotelDeal): number => {
   return 0;
 };
 
+function getFutureLocalDateStr(daysOffset: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
+  return getLocalDateStr(d);
+}
+
 export function CommercialSection({
   deals,
   allDealsForCalendar,
@@ -95,22 +101,20 @@ export function CommercialSection({
   const isCurrentUserAdmin = isUserAdmin(currentUser);
   const calendarDeals = allDealsForCalendar || deals;
 
-  const [subView, setSubView] = useState<'pipeline' | 'tareas' | 'calendario' | 'tabla' | 'historial' | 'expedientes' | 'reporte' | 'facturas'>(() =>
-    readPersistedNavValue(
+  const [subView, setSubView] = useState<'pipeline' | 'tareas' | 'calendario' | 'tabla' | 'historial' | 'expedientes' | 'reporte' | 'facturas'>(() => {
+    const initial = readPersistedNavValue(
       'tims_commercial_subview',
       ['pipeline', 'tareas', 'calendario', 'tabla', 'historial', 'expedientes', 'reporte', 'facturas'] as const,
       'pipeline',
       1,
       'commercial'
-    )
-  );
+    );
+    return !isCurrentUserAdmin && initial === 'reporte' ? 'pipeline' : initial;
+  });
 
   useEffect(() => {
-    if (!isCurrentUserAdmin && subView === 'reporte') {
-      setSubView('pipeline');
-      return;
-    }
-    writePersistedNavValue('tims_commercial_subview', subView, 'commercial', subView);
+    const safeView = !isCurrentUserAdmin && subView === 'reporte' ? 'pipeline' : subView;
+    writePersistedNavValue('tims_commercial_subview', safeView, 'commercial', safeView);
   }, [subView, isCurrentUserAdmin]);
   const [selectedHotelFilter, setSelectedHotelFilter] = useState('all');
   const [eventSearchQuery, setEventSearchQuery] = useState('');
@@ -181,7 +185,7 @@ export function CommercialSection({
     if (selectedDealId) {
       const found = deals.find((d) => d.id === selectedDealId);
       if (found) {
-        setViewingDeal(found);
+        queueMicrotask(() => setViewingDeal(found));
       }
       if (onClearSelectedDealId) {
         onClearSelectedDealId();
@@ -201,8 +205,8 @@ export function CommercialSection({
   const [editCurrency, setEditCurrency] = useState<'MXN' | 'USD'>('MXN');
   const [editDepositAmount, setEditDepositAmount] = useState('0.00');
   const todayStr = getLocalDateStr();
-  const defaultOutStr = getLocalDateStr(new Date(Date.now() + 2 * 86400000));
-  const [calendarDate, setCalendarDate] = useState<Date>(new Date());
+  const [defaultOutStr] = useState(() => getFutureLocalDateStr(2));
+  const [calendarDate, setCalendarDate] = useState<Date>(() => new Date());
 
   const [editPaymentStatus, setEditPaymentStatus] = useState<PaymentStatus>('pendiente');
   const [editPaymentDueDate, setEditPaymentDueDate] = useState('');
@@ -1115,7 +1119,7 @@ export function CommercialSection({
     setEventEndTime('16:00');
     setAlternateDates([]);
     setCheckIn(getLocalDateStr());
-    setCheckOut(getLocalDateStr(new Date(Date.now() + 2 * 86400000)));
+    setCheckOut(getFutureLocalDateStr(2));
     setIsDealModalOpen(false);
   };
 
@@ -1132,7 +1136,7 @@ export function CommercialSection({
       }
     } else {
       setCheckIn(getLocalDateStr());
-      setCheckOut(getLocalDateStr(new Date(Date.now() + 2 * 86400000)));
+      setCheckOut(getFutureLocalDateStr(2));
     }
     setIsDealModalOpen(true);
   };
@@ -2458,7 +2462,7 @@ export function CommercialSection({
                   <label className="block text-stone-700 font-bold mb-1">Categoría</label>
                   <select
                     value={category}
-                    onChange={(e) => setCategory(e.target.value as any)}
+                    onChange={(e) => setCategory(e.target.value as DealCategory)}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
                     <option value="empresarial">Empresarial</option>
@@ -2497,7 +2501,7 @@ export function CommercialSection({
                   <label className="block text-stone-700 font-bold mb-1">Moneda</label>
                   <select
                     value={currency}
-                    onChange={(e) => setCurrency(e.target.value as any)}
+                    onChange={(e) => setCurrency(e.target.value as 'MXN' | 'USD')}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
                   >
                     <option value="MXN">MXN ($)</option>
@@ -2880,7 +2884,7 @@ export function CommercialSection({
                   </div>
                 ) : (
                   <div className="text-[11px] text-stone-400 italic bg-white/60 p-2.5 rounded-xl border border-dashed border-stone-200 text-center">
-                    Aún no has agregado requerimientos. Escribe uno arriba y presiona "Agregar" o la tecla Enter.
+                    Aún no has agregado requerimientos. Escribe uno arriba y presiona &quot;Agregar&quot; o la tecla Enter.
                   </div>
                 )}
               </div>
@@ -3550,7 +3554,7 @@ export function CommercialSection({
                   <label className="block text-stone-700 font-bold mb-1">Moneda</label>
                   <select
                     value={editCurrency}
-                    onChange={(e) => setEditCurrency(e.target.value as any)}
+                    onChange={(e) => setEditCurrency(e.target.value as 'MXN' | 'USD')}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
                   >
                     <option value="MXN">MXN ($)</option>
@@ -5069,7 +5073,7 @@ export function CommercialSection({
                   <label className="block text-stone-700 font-bold mb-1">Prioridad</label>
                   <select
                     value={taskPriority}
-                    onChange={(e) => setTaskPriority(e.target.value as any)}
+                    onChange={(e) => setTaskPriority(e.target.value as 'urgente' | 'alta' | 'media')}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
                     <option value="urgente">🔴 Urgente</option>
@@ -5086,7 +5090,7 @@ export function CommercialSection({
                   <select
                     value={taskAssignedEmail}
                     onChange={(e) => {
-                      const found = combinedTeamList.find((m: any) => m.email.toLowerCase() === e.target.value.toLowerCase());
+                      const found = combinedTeamList.find((m) => m.email.toLowerCase() === e.target.value.toLowerCase());
                       if (found) {
                         setTaskAssignedEmail(found.email);
                         setTaskAssignedTo(found.name);
@@ -5099,7 +5103,7 @@ export function CommercialSection({
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
                     <option value="">-- Seleccionar Responsable --</option>
-                    {combinedTeamList.map((m: any) => (
+                    {combinedTeamList.map((m) => (
                       <option key={m.email} value={m.email}>
                         {m.name} ({m.role})
                       </option>
@@ -5367,7 +5371,7 @@ export function CommercialSection({
                           <label className="block text-stone-700 font-bold mb-1">Prioridad</label>
                           <select
                             value={editTaskPriority}
-                            onChange={(e) => setEditTaskPriority(e.target.value as any)}
+                            onChange={(e) => setEditTaskPriority(e.target.value as 'urgente' | 'alta' | 'media')}
                             className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
                           >
                             <option value="urgente">🔴 Urgente</option>

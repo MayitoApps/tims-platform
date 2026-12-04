@@ -91,49 +91,51 @@ export default function Home() {
       }
     } catch {}
 
-    // Initial hydration from local storage for instant render
-    try {
-      const cachedDeals = localStorage.getItem('tims_deals');
-      if (cachedDeals) {
-        const parsed = JSON.parse(cachedDeals);
-        if (Array.isArray(parsed)) setDeals(parsed);
-      }
-      const cachedTasks = localStorage.getItem('tims_mkt_tasks');
-      if (cachedTasks) {
-        const parsed = JSON.parse(cachedTasks);
-        if (Array.isArray(parsed)) setMarketingTasks(parsed);
-      }
-      const cachedCommTasks = localStorage.getItem('tims_commercial_tasks');
-      if (cachedCommTasks) {
-        const parsed = JSON.parse(cachedCommTasks);
-        if (Array.isArray(parsed)) setCommercialTasks(parsed);
-      }
-      const cachedCampaigns = localStorage.getItem('tims_campaigns');
-      if (cachedCampaigns) {
-        const parsed = JSON.parse(cachedCampaigns);
-        if (Array.isArray(parsed)) setCampaigns(parsed);
-      }
-      const cachedPubs = localStorage.getItem('tims_publications');
-      if (cachedPubs) {
-        const parsed = JSON.parse(cachedPubs);
-        if (Array.isArray(parsed)) setPublications(parsed);
-      }
-      const cachedBriefs = localStorage.getItem('tims_briefs');
-      if (cachedBriefs) {
-        const parsed = JSON.parse(cachedBriefs);
-        if (Array.isArray(parsed)) setBriefs(parsed);
-      }
-      const cachedNotifs = localStorage.getItem('tims_notifications');
-      if (cachedNotifs) {
-        const parsed = JSON.parse(cachedNotifs);
-        if (Array.isArray(parsed)) setNotifications(parsed);
-      }
-      const cachedActivities = localStorage.getItem('tims_sales_activities');
-      if (cachedActivities) {
-        const parsed = JSON.parse(cachedActivities);
-        if (Array.isArray(parsed)) setSalesActivities(parsed);
-      }
-    } catch {}
+    // Initial hydration from local storage for instant render (deferred to avoid synchronous setState in effect)
+    queueMicrotask(() => {
+      try {
+        const cachedDeals = localStorage.getItem('tims_deals');
+        if (cachedDeals) {
+          const parsed = JSON.parse(cachedDeals);
+          if (Array.isArray(parsed)) setDeals(parsed);
+        }
+        const cachedTasks = localStorage.getItem('tims_mkt_tasks');
+        if (cachedTasks) {
+          const parsed = JSON.parse(cachedTasks);
+          if (Array.isArray(parsed)) setMarketingTasks(parsed);
+        }
+        const cachedCommTasks = localStorage.getItem('tims_commercial_tasks');
+        if (cachedCommTasks) {
+          const parsed = JSON.parse(cachedCommTasks);
+          if (Array.isArray(parsed)) setCommercialTasks(parsed);
+        }
+        const cachedCampaigns = localStorage.getItem('tims_campaigns');
+        if (cachedCampaigns) {
+          const parsed = JSON.parse(cachedCampaigns);
+          if (Array.isArray(parsed)) setCampaigns(parsed);
+        }
+        const cachedPubs = localStorage.getItem('tims_publications');
+        if (cachedPubs) {
+          const parsed = JSON.parse(cachedPubs);
+          if (Array.isArray(parsed)) setPublications(parsed);
+        }
+        const cachedBriefs = localStorage.getItem('tims_briefs');
+        if (cachedBriefs) {
+          const parsed = JSON.parse(cachedBriefs);
+          if (Array.isArray(parsed)) setBriefs(parsed);
+        }
+        const cachedNotifs = localStorage.getItem('tims_notifications');
+        if (cachedNotifs) {
+          const parsed = JSON.parse(cachedNotifs);
+          if (Array.isArray(parsed)) setNotifications(parsed);
+        }
+        const cachedActivities = localStorage.getItem('tims_sales_activities');
+        if (cachedActivities) {
+          const parsed = JSON.parse(cachedActivities);
+          if (Array.isArray(parsed)) setSalesActivities(parsed);
+        }
+      } catch {}
+    });
 
     // 2. Fetch authenticated session
     fetch('/api/auth/me')

@@ -66,6 +66,12 @@ const MARKETING_CATEGORIES: { id: MarketingTaskCategory; label: string; icon: st
   { id: 'fotografia', label: 'Fotografía & Shootings', icon: '📸', badge: 'bg-teal-50 text-teal-800 border-teal-200' }
 ];
 
+function getMktFutureLocalDateStr(daysOffset: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
+  return getLocalDateStr(d);
+}
+
 export function MarketingSection({
   campaigns,
   publications,
@@ -135,8 +141,8 @@ export function MarketingSection({
   const [editTCustomFormat, setEditTCustomFormat] = useState('');
   const [editTHotelTargets, setEditTHotelTargets] = useState<string[]>([HOTEL_PROPERTIES[0]]);
   const mktTodayStr = getLocalDateStr();
-  const mktNextWeekStr = getLocalDateStr(new Date(Date.now() + 7 * 86400000));
-  const mktNextMonthStr = getLocalDateStr(new Date(Date.now() + 30 * 86400000));
+  const [mktNextWeekStr] = useState(() => getMktFutureLocalDateStr(7));
+  const [mktNextMonthStr] = useState(() => getMktFutureLocalDateStr(30));
 
   const [editTCategory, setEditTCategory] = useState<MarketingTaskCategory>('diseno_grafico');
   const [editTPriority, setEditTPriority] = useState<'alta' | 'media' | 'urgente'>('alta');
@@ -450,7 +456,7 @@ export function MarketingSection({
     setEditTTitle(task.title);
     setEditTFormat(task.format || 'Historia');
     setEditTCustomFormat(
-      task.format && !REQUIREMENT_FORMATS.includes(task.format as any) ? task.format : ''
+      task.format && !(REQUIREMENT_FORMATS as readonly string[]).includes(task.format) ? task.format : ''
     );
     setEditTHotelTargets(task.hotelTargets && task.hotelTargets.length > 0 ? task.hotelTargets : [task.hotelTarget]);
     setEditTCategory(task.category);
@@ -1701,7 +1707,7 @@ export function MarketingSection({
                 <label className="block text-stone-700 font-bold mb-1">Tipo de Campaña</label>
                 <select
                   value={cType}
-                  onChange={(e) => setCType(e.target.value as any)}
+                  onChange={(e) => setCType(e.target.value as MarketingCampaign['type'])}
                   className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white font-semibold text-xs"
                 >
                   <option value="temporada">Temporada Alta / Festividades</option>
@@ -1797,7 +1803,7 @@ export function MarketingSection({
                   <label className="block text-stone-700 font-bold mb-1">Canal</label>
                   <select
                     value={pChannel}
-                    onChange={(e) => setPChannel(e.target.value as any)}
+                    onChange={(e) => setPChannel(e.target.value as ContentPublication['channel'])}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
                   >
                     <option value="instagram">Instagram</option>
@@ -1894,7 +1900,7 @@ export function MarketingSection({
                   <label className="block text-stone-700 font-bold mb-1">Categoría</label>
                   <select
                     value={bCategory}
-                    onChange={(e) => setBCategory(e.target.value as any)}
+                    onChange={(e) => setBCategory(e.target.value as CreativeBrief['category'])}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
                   >
                     <option value="shooting_fotografico">Shooting Fotográfico</option>
@@ -2122,7 +2128,7 @@ export function MarketingSection({
                   <label className="block text-stone-700 font-bold mb-1">Prioridad:</label>
                   <select
                     value={tPriority}
-                    onChange={(e) => setTPriority(e.target.value as any)}
+                    onChange={(e) => setTPriority(e.target.value as 'alta' | 'media' | 'urgente')}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white font-semibold focus:ring-2 focus:ring-purple-600 focus:outline-none"
                   >
                     <option value="media">Media (Normal)</option>
@@ -2340,7 +2346,7 @@ export function MarketingSection({
                   <label className="block text-stone-700 font-bold mb-1">Prioridad</label>
                   <select
                     value={editTPriority}
-                    onChange={(e) => setEditTPriority(e.target.value as any)}
+                    onChange={(e) => setEditTPriority(e.target.value as 'alta' | 'media' | 'urgente')}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white font-semibold"
                   >
                     <option value="media">Media</option>
@@ -2748,7 +2754,7 @@ export function MarketingSection({
                   <label className="block text-stone-700 font-bold mb-1">Canal</label>
                   <select
                     value={editPChannel}
-                    onChange={(e) => setEditPChannel(e.target.value as any)}
+                    onChange={(e) => setEditPChannel(e.target.value as ContentPublication['channel'])}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
                   >
                     <option value="instagram">Instagram</option>
@@ -2786,7 +2792,7 @@ export function MarketingSection({
                   <label className="block text-stone-700 font-bold mb-1">Estado</label>
                   <select
                     value={editPStatus}
-                    onChange={(e) => setEditPStatus(e.target.value as any)}
+                    onChange={(e) => setEditPStatus(e.target.value as ContentPublication['status'])}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
                   >
                     <option value="idea">Idea</option>
@@ -2938,7 +2944,7 @@ export function MarketingSection({
                   <label className="block text-stone-700 font-bold mb-1">Categoría</label>
                   <select
                     value={editBCategory}
-                    onChange={(e) => setEditBCategory(e.target.value as any)}
+                    onChange={(e) => setEditBCategory(e.target.value as CreativeBrief['category'])}
                     className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
                   >
                     <option value="shooting_fotografico">Shooting Fotográfico</option>
