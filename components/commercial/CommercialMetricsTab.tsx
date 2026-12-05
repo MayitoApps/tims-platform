@@ -393,14 +393,20 @@ export function CommercialMetricsTab({
 
   const totalPendingBalance = useMemo(
     () =>
-      activeFilteredDeals.reduce(
-        (acc, d) =>
-          acc +
-          (d.paymentStatus === 'liquidado'
-            ? 0
-            : d.balanceDue ?? Math.max(0, (Number(d.totalValue) || 0) - (Number(d.depositAmount) || 0))),
-        0
-      ),
+      activeFilteredDeals
+        .filter(
+          (d) =>
+            d.paymentStatus !== 'liquidado' &&
+            (d.stage === 'contratado' ||
+              d.paymentStatus === 'anticipo_pagado' ||
+              (Number(d.depositAmount) || 0) > 0)
+        )
+        .reduce(
+          (acc, d) =>
+            acc +
+            (d.balanceDue ?? Math.max(0, (Number(d.totalValue) || 0) - (Number(d.depositAmount) || 0))),
+          0
+        ),
     [activeFilteredDeals]
   );
 
