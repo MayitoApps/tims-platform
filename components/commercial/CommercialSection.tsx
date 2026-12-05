@@ -457,6 +457,8 @@ export function CommercialSection({
 
   const filteredDeals = activeDeals.filter(matchesCommercialFilters);
 
+  const metricsFilteredDeals = deals.filter(matchesCommercialFilters);
+
   const filteredConcludedDeals = concludedDealsAll
     .filter(matchesCommercialFilters)
     .sort((a, b) => getDealEndDate(b).localeCompare(getDealEndDate(a)));
@@ -2196,26 +2198,31 @@ export function CommercialSection({
                 Realizados (Contratados)
               </div>
               <div className="text-2xl font-bold text-emerald-800 mt-1 font-mono">
-                {filteredConcludedDeals.filter((d) => d.stage === 'contratado').length}
+                {filteredConcludedDeals.filter(
+                  (d) =>
+                    d.stage === 'contratado' ||
+                    (d.stage !== 'perdido' &&
+                      (d.paymentStatus === 'liquidado' ||
+                        d.paymentStatus === 'anticipo_pagado' ||
+                        (Number(d.depositAmount) || 0) > 0))
+                ).length}
               </div>
               <div className="text-[11px] text-stone-500 mt-0.5">
-                Con contrato firmado concluido
+                Con contrato firmado o pago recibido
               </div>
             </div>
             <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-2xs">
               <div className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-                Valor Histórico Contratado
+                Valor Histórico Cobrado
               </div>
               <div className="text-2xl font-bold text-stone-900 mt-1 font-mono">
                 {formatCurrency(
-                  filteredConcludedDeals
-                    .filter((d) => d.stage === 'contratado')
-                    .reduce((acc, d) => acc + (d.totalValue || 0), 0),
+                  filteredConcludedDeals.reduce((acc, d) => acc + getDealRealIncome(d), 0),
                   'MXN'
                 )}
               </div>
               <div className="text-[11px] text-stone-500 mt-0.5">
-                Suma de eventos concluidos contratados
+                Ingreso real de eventos concluidos
               </div>
             </div>
           </div>
@@ -2248,7 +2255,15 @@ export function CommercialSection({
                   </thead>
                   <tbody className="divide-y divide-stone-100">
                     {filteredConcludedDeals.map((deal) => {
-                      const badge = getHotelDealStageBadge(deal.stage);
+                      const hasConcludedPayment =
+                        deal.paymentStatus === 'liquidado' ||
+                        deal.paymentStatus === 'anticipo_pagado' ||
+                        (Number(deal.depositAmount) || 0) > 0;
+                      const effectiveHistorialStage: HotelDealStage =
+                        deal.stage === 'contratado' || (deal.stage !== 'perdido' && hasConcludedPayment)
+                          ? deal.stage
+                          : 'perdido';
+                      const badge = getHotelDealStageBadge(effectiveHistorialStage);
                       const catInfo = getDealCategoryLabel(deal.category);
                       return (
                         <tr
@@ -2353,7 +2368,7 @@ export function CommercialSection({
       {subView === 'reporte' && isCurrentUserAdmin && (
         <CommercialMetricsTab
           deals={deals}
-          filteredDeals={filteredDeals}
+          filteredDeals={metricsFilteredDeals}
           selectedHotelFilter={selectedHotelFilter}
           registeredUsers={registeredUsers}
           currentUser={currentUser}

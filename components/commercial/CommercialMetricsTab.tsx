@@ -22,7 +22,7 @@ import {
   matchesUserIdentity,
   normalizeIdentityText
 } from '@/lib/types';
-import { calculateProgressPercent, formatCurrency } from '@/lib/utils';
+import { calculateProgressPercent, formatCurrency, getLocalDateStr } from '@/lib/utils';
 
 export interface PipelineStageDef {
   id: HotelDealStage;
@@ -352,10 +352,22 @@ export function CommercialMetricsTab({
     return list;
   }, [registeredUsers, isCurrentUserAdmin, currentUser, periodFilteredDeals]);
 
+  const todayStr = getLocalDateStr();
+  const isExpiredWithoutPayment = (d: HotelDeal): boolean => {
+    const endDate = d.isHourlyEvent || !d.checkOutDate ? d.checkInDate : d.checkOutDate;
+    const isConcluded = Boolean(endDate && endDate < todayStr);
+    const hasRealMoney =
+      d.paymentStatus === 'liquidado' ||
+      d.paymentStatus === 'anticipo_pagado' ||
+      (Number(d.depositAmount) || 0) > 0;
+    return isConcluded && d.stage !== 'contratado' && !hasRealMoney;
+  };
+
   // Totales financieros reales del periodo y filtro seleccionado
   const activeFilteredDeals = useMemo(
-    () => periodFilteredDeals.filter((d) => d.stage !== 'perdido'),
-    [periodFilteredDeals]
+    () => periodFilteredDeals.filter((d) => d.stage !== 'perdido' && !isExpiredWithoutPayment(d)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [periodFilteredDeals, todayStr]
   );
 
   const totalRealIncome = useMemo(
@@ -451,7 +463,7 @@ export function CommercialMetricsTab({
       const cleanHotelTarget = normalizeIdentityText(hg.hotelKey);
       const cleanDisplayTarget = normalizeIdentityText(hg.displayLabel);
       const hDeals = periodDeals.filter((d) => {
-        if (d.stage === 'perdido') return false;
+        if (d.stage === 'perdido' || isExpiredWithoutPayment(d)) return false;
         const cleanDealHotel = normalizeIdentityText(d.hotelName);
         return cleanDealHotel === cleanHotelTarget || cleanDealHotel === cleanDisplayTarget;
       });
@@ -1431,7 +1443,10 @@ export function CommercialMetricsTab({
 
         <div className="space-y-3.5">
           {stages.map((stage) => {
-            const stageDeals = periodFilteredDeals.filter((d) => d.stage === stage.id);
+            const stageDeals = periodFilteredDeals.filter((d) => {
+              const effectiveStage = isExpiredWithoutPayment(d) ? 'perdido' : d.stage;
+              return effectiveStage === stage.id;
+            });
             const stageRealSum = stageDeals.reduce((acc, d) => acc + getDealRealIncome(d), 0);
             const stageTotalVal = stageDeals.reduce((acc, d) => acc + d.totalValue, 0);
             const percentOfMax = (stageRealSum / maxStageValue) * 100;
