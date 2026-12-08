@@ -38,6 +38,30 @@ function getDaysAgoStr(days: number): string {
   return getLocalDateStr(d);
 }
 
+function getCurrentWeekDates() {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diffToMonday);
+  monday.setHours(0, 0, 0, 0);
+
+  const friday = new Date(monday);
+  friday.setDate(monday.getDate() + 4);
+  friday.setHours(23, 59, 59, 999);
+
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+
+  return {
+    mondayStr: getLocalDateStr(monday),
+    fridayStr: getLocalDateStr(friday),
+    sundayStr: getLocalDateStr(sunday),
+    isFriday: day === 5
+  };
+}
+
 function nextFolioCode(): string {
   return `COT-${Date.now().toString().slice(-4)}`;
 }
@@ -75,6 +99,16 @@ export function SalesSection({
   const [selectedExecutiveFilter, setSelectedExecutiveFilter] = useState<string>('all');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const salesColRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  // Reporte de Ventas: filtros de rango de fechas, ejecutivo y drilldown por tarea
+  const [reportDateFrom, setReportDateFrom] = useState<string>(() => getCurrentWeekDates().mondayStr);
+  const [reportDateTo, setReportDateTo] = useState<string>(() => getCurrentWeekDates().sundayStr);
+  const [reportExecutiveFilter, setReportExecutiveFilter] = useState<string>('all');
+  const [reportTaskDrilldown, setReportTaskDrilldown] = useState<{
+    type: SalesActivityType;
+    executive?: SalesExecutive;
+  } | null>(null);
+  const [drilldownShowAllHistory, setDrilldownShowAllHistory] = useState(false);
 
   // Executives list: 6 ejecutivos oficiales de Ventas (enriquecidos con avatar de Google si ya ingresaron).
   // Si el usuario NO es administrador, únicamente ve su propia tarjeta.
@@ -216,29 +250,7 @@ export function SalesSection({
   }, [visibleActivities, selectedExecutiveFilter, isCurrentUserAdmin]);
 
   // Current week boundaries for weekly Friday closure
-  const currentWeekInfo = useMemo(() => {
-    const now = new Date();
-    const day = now.getDay(); // 0 is Sunday, 1 is Monday...
-    const diffToMonday = day === 0 ? -6 : 1 - day;
-    const monday = new Date(now);
-    monday.setDate(now.getDate() + diffToMonday);
-    monday.setHours(0, 0, 0, 0);
-
-    const friday = new Date(monday);
-    friday.setDate(monday.getDate() + 4);
-    friday.setHours(23, 59, 59, 999);
-
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    sunday.setHours(23, 59, 59, 999);
-
-    return {
-      mondayStr: getLocalDateStr(monday),
-      fridayStr: getLocalDateStr(friday),
-      sundayStr: getLocalDateStr(sunday),
-      isFriday: day === 5
-    };
-  }, []);
+  const currentWeekInfo = useMemo(() => getCurrentWeekDates(), []);
 
   // Helper to get count of activities for an executive in a category for current cycle
   const getExecutiveProgress = (exec: SalesExecutive, catType: SalesActivityType) => {
@@ -539,53 +551,59 @@ export function SalesSection({
     setIsFormOpen(true);
   };
 
-  // Weekly / Period closure automatic statistics (filtrado por visibleActivities)
+  // Weekly / Custom Date-Range Report statistics (filtrado por visibleActivities, reportDateFrom..reportDateTo y reportExecutiveFilter)
   const weeklyStats = useMemo(() => {
-    const today = getLocalDateStr();
-    const fifteenDaysAgoStr = getDaysAgoStr(14);
-    const twentyOneDaysAgoStr = getDaysAgoStr(20);
-    const currentMonth = today.slice(0, 7);
+    const matchesReportDate = (a: SalesActivity) => {
+      if (reportDateFrom && a.date < reportDateFrom) return false;
+      if (reportDateTo && a.date > reportDateTo) return false;
+      return true;
+    };
 
-    // Current week activities
-    const weekActs = visibleActivities.filter(
-      (a) => a.date >= currentWeekInfo.mondayStr && a.date <= currentWeekInfo.sundayStr
-    );
+    const filteredExecutives =
+      isCurrentUserAdmin && reportExecutiveFilter !== 'all'
+        ? executivesList.filter(
+            (e) => e.name.toLowerCase().trim() === reportExecutiveFilter.toLowerCase().trim()
+          )
+        : executivesList;
 
-    const totalCalls = weekActs.filter((a) => a.type === 'llamada');
+    const scopedActivities =
+      isCurrentUserAdmin && reportExecutiveFilter !== 'all'
+        ? visibleActivities.filter((a) =>
+            filteredExecutives.some((exec) => matchesExecutiveActivity(a, exec))
+          )
+        : visibleActivities;
+
+    const rangeActs = scopedActivities.filter(matchesReportDate);
+
+    const totalCalls = rangeActs.filter((a) => a.type === 'llamada');
     const answeredCalls = totalCalls.filter((a) => a.answered);
-    const totalEmails = weekActs.filter((a) => a.type === 'correo');
-    const totalProspects = weekActs.filter((a) => a.type === 'prospecto');
-    const totalFollowups = weekActs.filter((a) => a.type === 'seguimiento');
-    const totalQuotes = weekActs.filter((a) => a.type === 'cotizacion');
+    const totalEmails = rangeActs.filter((a) => a.type === 'correo');
+    const totalProspects = rangeActs.filter((a) => a.type === 'prospecto');
+    const totalFollowups = rangeActs.filter((a) => a.type === 'seguimiento');
+    const totalQuotes = rangeActs.filter((a) => a.type === 'cotizacion');
     const totalQuoteAmount = totalQuotes.reduce((acc, q) => acc + (q.amount || 0), 0);
 
-    // Visitas (15-21 días), Reuniones (15 días) y Acuerdos (mes)
-    const periodVisits = visibleActivities.filter(
-      (a) => a.type === 'visita' && a.date >= twentyOneDaysAgoStr && a.date <= currentWeekInfo.sundayStr
-    );
+    const periodVisits = rangeActs.filter((a) => a.type === 'visita');
     const completedVisits = periodVisits.filter((a) => a.visitStatus !== 'cancelada');
     const cancelledVisits = periodVisits.filter((a) => a.visitStatus === 'cancelada');
 
-    const periodMeetings = visibleActivities.filter(
-      (a) => a.type === 'reunion' && a.date >= fifteenDaysAgoStr && a.date <= currentWeekInfo.sundayStr
-    );
+    const periodMeetings = rangeActs.filter((a) => a.type === 'reunion');
 
-    const monthAgreements = visibleActivities.filter(
-      (a) => a.type === 'acuerdo' && a.date.startsWith(currentMonth)
-    );
+    const monthAgreements = rangeActs.filter((a) => a.type === 'acuerdo');
     const closedAgreements = monthAgreements.filter((a) => a.agreementStatus !== 'sin_cierre');
     const openAgreementFollowups = monthAgreements.filter((a) => a.agreementStatus === 'sin_cierre');
 
     // Stats by executive
-    const execBreakdown = executivesList.map((exec) => {
-      const eWeekActs = weekActs.filter((a) => matchesExecutiveActivity(a, exec));
-      const eAllActs = visibleActivities.filter((a) => matchesExecutiveActivity(a, exec));
-      const eCalls = eWeekActs.filter((a) => a.type === 'llamada');
+    const execBreakdown = filteredExecutives.map((exec) => {
+      const eRangeActs = rangeActs
+        .filter((a) => matchesExecutiveActivity(a, exec))
+        .sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+      const eCalls = eRangeActs.filter((a) => a.type === 'llamada');
       const eAnswered = eCalls.filter((a) => a.answered);
-      const eEmails = eWeekActs.filter((a) => a.type === 'correo');
-      const eProspects = eWeekActs.filter((a) => a.type === 'prospecto');
-      const eFollowups = eWeekActs.filter((a) => a.type === 'seguimiento');
-      const eQuotes = eWeekActs.filter((a) => a.type === 'cotizacion');
+      const eEmails = eRangeActs.filter((a) => a.type === 'correo');
+      const eProspects = eRangeActs.filter((a) => a.type === 'prospecto');
+      const eFollowups = eRangeActs.filter((a) => a.type === 'seguimiento');
+      const eQuotes = eRangeActs.filter((a) => a.type === 'cotizacion');
       const eQuoteAmount = eQuotes.reduce((acc, q) => acc + (q.amount || 0), 0);
 
       const eVisitsWindow = periodVisits.filter((a) => matchesExecutiveActivity(a, exec));
@@ -598,15 +616,15 @@ export function SalesSection({
       const eAgreementsClosed = eAgreementsMonth.filter((a) => a.agreementStatus !== 'sin_cierre');
       const eAgreementsFollowup = eAgreementsMonth.filter((a) => a.agreementStatus === 'sin_cierre');
 
-      // Goals
-      const callsGoal = 25; // 5 diarios * 5 días
-      const emailsGoal = 25; // 5 diarios * 5 días
-      const prospectsGoal = 2; // 2 every week and a half
-      const followupsGoal = 10; // 2 diarios * 5 días
-      const quotesGoal = 3; // 3 weekly
-      const visitsGoal = 1; // 1 cada 15-21 días
-      const meetingsGoal = 1; // 1 cada 15 días
-      const agreementsGoal = 1; // 1 cierre al mes
+      // Goals (referencia base)
+      const callsGoal = 25;
+      const emailsGoal = 25;
+      const prospectsGoal = 2;
+      const followupsGoal = 10;
+      const quotesGoal = 3;
+      const visitsGoal = 1;
+      const meetingsGoal = 1;
+      const agreementsGoal = 1;
 
       const callsProg = calculateProgressPercent(eCalls.length, callsGoal);
       const emailsProg = calculateProgressPercent(eEmails.length, emailsGoal);
@@ -640,7 +658,7 @@ export function SalesSection({
 
       return {
         executive: exec,
-        totalActivities: eWeekActs.length,
+        totalActivities: eRangeActs.length,
         calls: eCalls.length,
         callsAnswered: eAnswered.length,
         callsPercent,
@@ -662,13 +680,13 @@ export function SalesSection({
         agreementsFollowup: eAgreementsFollowup.length,
         agreementsPercent,
         overallScore,
-        recentActivities: eAllActs.slice(0, 5)
+        recentActivities: eRangeActs.slice(0, 6)
       };
     });
 
-    const teamSize = Math.max(1, executivesList.length);
+    const teamSize = Math.max(1, filteredExecutives.length);
     return {
-      weekActsCount: weekActs.length,
+      weekActsCount: rangeActs.length,
       totalCalls: totalCalls.length,
       callsGoalPercent: calculateProgressPercent(totalCalls.length, teamSize * 25).rounded,
       answeredCallsRate: totalCalls.length > 0 ? Math.round((answeredCalls.length / totalCalls.length) * 100) : 0,
@@ -691,7 +709,7 @@ export function SalesSection({
       totalAgreementsFollowup: openAgreementFollowups.length,
       execBreakdown
     };
-  }, [visibleActivities, currentWeekInfo, executivesList]);
+  }, [visibleActivities, executivesList, reportDateFrom, reportDateTo, reportExecutiveFilter, isCurrentUserAdmin]);
 
   return (
     <div className="space-y-6">
@@ -1024,98 +1042,271 @@ export function SalesSection({
       {/* VIEW 2: CIERRE Y REPORTE SEMANAL AUTOMÁTICO (VIERNES) */}
       {activeTab === 'reporte' && (
         <div className="space-y-6">
-          {/* Header del Reporte */}
-          <div className="bg-linear-to-r from-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-md space-y-4">
+          {/* Header del Reporte con Filtro de Fechas y Ejecutivo */}
+          <div className="bg-linear-to-r from-slate-900 to-indigo-950 text-white rounded-3xl p-5 sm:p-8 shadow-md space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
               <div>
                 <span className="text-[10px] uppercase font-bold tracking-widest text-emerald-400 bg-emerald-950/80 border border-emerald-500/40 px-2.5 py-0.5 rounded-full inline-block">
-                  Corte Semanal · Viernes
+                  Reporte de Desempeño · Haz clic en cualquier métrica para ver detalle
                 </span>
                 <h3 className="font-editorial text-2xl sm:text-3xl font-extrabold text-white mt-1">
                   {isCurrentUserAdmin ? 'Reporte de Ventas' : 'Mi Reporte de Ventas'}
                 </h3>
                 <p className="text-xs text-stone-300 mt-0.5">
-                  Semana del {formatDate(currentWeekInfo.mondayStr)} al {formatDate(currentWeekInfo.fridayStr)}
+                  {reportDateFrom && reportDateTo
+                    ? `Periodo del ${formatDate(reportDateFrom)} al ${formatDate(reportDateTo)}`
+                    : reportDateFrom
+                      ? `Desde el ${formatDate(reportDateFrom)}`
+                      : reportDateTo
+                        ? `Hasta el ${formatDate(reportDateTo)}`
+                        : 'Todo el histórico acumulado'}
+                  {' · '}
+                  <strong className="text-white">{weeklyStats.weekActsCount} actividades</strong>
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span>🖨️ Imprimir Reporte de Corte</span>
+                  <span>🖨️ Imprimir Reporte</span>
                 </button>
               </div>
             </div>
 
-            {/* KPIs Globales */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 pt-2">
-              <div className="bg-white/5 border border-white/10 p-3 rounded-2xl space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-stone-400 block">📞 Llamadas</span>
-                <span className="font-mono text-xl font-extrabold text-white">{weeklyStats.totalCalls}</span>
+            {/* Barra de Filtros: Presets + Desde/Hasta + Ejecutivo */}
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-300 mr-1">
+                  Periodo rápido:
+                </span>
+                {[
+                  {
+                    label: 'Hoy',
+                    from: getLocalDateStr(),
+                    to: getLocalDateStr()
+                  },
+                  {
+                    label: 'Esta Semana',
+                    from: currentWeekInfo.mondayStr,
+                    to: currentWeekInfo.sundayStr
+                  },
+                  {
+                    label: 'Últimos 15 días',
+                    from: getDaysAgoStr(14),
+                    to: getLocalDateStr()
+                  },
+                  {
+                    label: 'Mes Actual',
+                    from: `${getLocalDateStr().slice(0, 7)}-01`,
+                    to: getLocalDateStr()
+                  },
+                  {
+                    label: 'Todo',
+                    from: '',
+                    to: ''
+                  }
+                ].map((preset) => {
+                  const isActive = reportDateFrom === preset.from && reportDateTo === preset.to;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setReportDateFrom(preset.from);
+                        setReportDateTo(preset.to);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-emerald-500 text-slate-950 shadow-xs'
+                          : 'bg-white/10 text-stone-200 hover:bg-white/20'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-[11px] font-bold text-stone-300 uppercase tracking-wider">
+                    De:
+                  </span>
+                  <input
+                    type="date"
+                    value={reportDateFrom}
+                    onChange={(e) => setReportDateFrom(e.target.value)}
+                    aria-label="Fecha inicio reporte"
+                    className="min-h-[38px] bg-slate-900/80 border border-white/20 rounded-xl px-2.5 py-1 text-xs font-semibold text-white focus:ring-2 focus:ring-emerald-400 focus:outline-none"
+                  />
+                  <span className="text-[11px] font-bold text-stone-300 uppercase tracking-wider">
+                    A:
+                  </span>
+                  <input
+                    type="date"
+                    value={reportDateTo}
+                    min={reportDateFrom || undefined}
+                    onChange={(e) => setReportDateTo(e.target.value)}
+                    aria-label="Fecha fin reporte"
+                    className="min-h-[38px] bg-slate-900/80 border border-white/20 rounded-xl px-2.5 py-1 text-xs font-semibold text-white focus:ring-2 focus:ring-emerald-400 focus:outline-none"
+                  />
+                </div>
+
+                {isCurrentUserAdmin && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-stone-300 uppercase tracking-wider shrink-0">
+                      Ejecutivo:
+                    </span>
+                    <select
+                      value={reportExecutiveFilter}
+                      onChange={(e) => setReportExecutiveFilter(e.target.value)}
+                      className="min-h-[38px] bg-slate-900/80 border border-white/20 rounded-xl px-3 py-1 text-xs font-bold text-white focus:ring-2 focus:ring-emerald-400 focus:outline-none"
+                    >
+                      <option value="all">Todos ({executivesList.length})</option>
+                      {executivesList.map((exec) => (
+                        <option key={exec.id} value={exec.name}>
+                          {exec.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* KPIs Globales Clickables (abren historial completo de esa tarea) */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrilldownShowAllHistory(false);
+                  setReportTaskDrilldown({ type: 'llamada' });
+                }}
+                className="text-left bg-white/5 hover:bg-white/15 border border-white/10 hover:border-blue-400/60 p-3 rounded-2xl space-y-0.5 transition-all cursor-pointer group"
+                title="Clic para ver historial completo de Llamadas"
+              >
+                <span className="text-[10px] uppercase font-bold text-stone-400 group-hover:text-blue-300 block">📞 Llamadas</span>
+                <span className="font-mono text-xl font-extrabold text-white block">{weeklyStats.totalCalls}</span>
                 <span className="text-[10px] text-emerald-400 font-semibold block">
                   {weeklyStats.callsGoalPercent}% meta · {weeklyStats.answeredCallsRate}% resp.
                 </span>
-              </div>
+              </button>
 
-              <div className="bg-white/5 border border-white/10 p-3 rounded-2xl space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-stone-400 block">✉️ Correos</span>
-                <span className="font-mono text-xl font-extrabold text-white">{weeklyStats.totalEmails}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrilldownShowAllHistory(false);
+                  setReportTaskDrilldown({ type: 'correo' });
+                }}
+                className="text-left bg-white/5 hover:bg-white/15 border border-white/10 hover:border-sky-400/60 p-3 rounded-2xl space-y-0.5 transition-all cursor-pointer group"
+                title="Clic para ver historial completo de Correos"
+              >
+                <span className="text-[10px] uppercase font-bold text-stone-400 group-hover:text-sky-300 block">✉️ Correos</span>
+                <span className="font-mono text-xl font-extrabold text-white block">{weeklyStats.totalEmails}</span>
                 <span className="text-[10px] text-emerald-400 font-semibold block">
                   {weeklyStats.emailsGoalPercent}% meta
                 </span>
-              </div>
+              </button>
 
-              <div className="bg-white/5 border border-white/10 p-3 rounded-2xl space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-stone-400 block">🎯 Prospectos</span>
-                <span className="font-mono text-xl font-extrabold text-white">{weeklyStats.totalProspects}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrilldownShowAllHistory(false);
+                  setReportTaskDrilldown({ type: 'prospecto' });
+                }}
+                className="text-left bg-white/5 hover:bg-white/15 border border-white/10 hover:border-emerald-400/60 p-3 rounded-2xl space-y-0.5 transition-all cursor-pointer group"
+                title="Clic para ver historial completo de Prospectos"
+              >
+                <span className="text-[10px] uppercase font-bold text-stone-400 group-hover:text-emerald-300 block">🎯 Prospectos</span>
+                <span className="font-mono text-xl font-extrabold text-white block">{weeklyStats.totalProspects}</span>
                 <span className="text-[10px] text-emerald-400 font-semibold block">
                   {weeklyStats.prospectsGoalPercent}% meta
                 </span>
-              </div>
+              </button>
 
-              <div className="bg-white/5 border border-white/10 p-3 rounded-2xl space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-stone-400 block">🔄 Seguimientos</span>
-                <span className="font-mono text-xl font-extrabold text-white">{weeklyStats.totalFollowups}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrilldownShowAllHistory(false);
+                  setReportTaskDrilldown({ type: 'seguimiento' });
+                }}
+                className="text-left bg-white/5 hover:bg-white/15 border border-white/10 hover:border-amber-400/60 p-3 rounded-2xl space-y-0.5 transition-all cursor-pointer group"
+                title="Clic para ver historial completo de Seguimientos"
+              >
+                <span className="text-[10px] uppercase font-bold text-stone-400 group-hover:text-amber-300 block">🔄 Seguimientos</span>
+                <span className="font-mono text-xl font-extrabold text-white block">{weeklyStats.totalFollowups}</span>
                 <span className="text-[10px] text-emerald-400 font-semibold block">
                   {weeklyStats.followupsGoalPercent}% meta
                 </span>
-              </div>
+              </button>
 
-              <div className="bg-white/5 border border-white/10 p-3 rounded-2xl space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-stone-400 block">📑 Cotizaciones</span>
-                <span className="font-mono text-xl font-extrabold text-white">{weeklyStats.totalQuotes}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrilldownShowAllHistory(false);
+                  setReportTaskDrilldown({ type: 'cotizacion' });
+                }}
+                className="text-left bg-white/5 hover:bg-white/15 border border-white/10 hover:border-purple-400/60 p-3 rounded-2xl space-y-0.5 transition-all cursor-pointer group"
+                title="Clic para ver historial completo de Cotizaciones"
+              >
+                <span className="text-[10px] uppercase font-bold text-stone-400 group-hover:text-purple-300 block">📑 Cotizaciones</span>
+                <span className="font-mono text-xl font-extrabold text-white block">{weeklyStats.totalQuotes}</span>
                 <span className="text-[10px] text-emerald-400 font-mono block truncate">
                   {weeklyStats.quotesGoalPercent}% meta · {formatCurrency(weeklyStats.totalQuoteAmount, 'MXN')}
                 </span>
-              </div>
+              </button>
 
-              <div className="bg-white/5 border border-white/10 p-3 rounded-2xl space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-stone-400 block">📍 Visitas (15–21d)</span>
-                <span className="font-mono text-xl font-extrabold text-white">{weeklyStats.totalVisits}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrilldownShowAllHistory(false);
+                  setReportTaskDrilldown({ type: 'visita' });
+                }}
+                className="text-left bg-white/5 hover:bg-white/15 border border-white/10 hover:border-rose-400/60 p-3 rounded-2xl space-y-0.5 transition-all cursor-pointer group"
+                title="Clic para ver historial completo de Visitas"
+              >
+                <span className="text-[10px] uppercase font-bold text-stone-400 group-hover:text-rose-300 block">📍 Visitas</span>
+                <span className="font-mono text-xl font-extrabold text-white block">{weeklyStats.totalVisits}</span>
                 <span className="text-[10px] text-emerald-400 font-semibold block">
                   {weeklyStats.visitsGoalPercent}% meta
                   {weeklyStats.totalVisitsCancelled > 0 ? ` · ${weeklyStats.totalVisitsCancelled} cancel.` : ''}
                 </span>
-              </div>
+              </button>
 
-              <div className="bg-white/5 border border-white/10 p-3 rounded-2xl space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-stone-400 block">🤝 Reuniones (15d)</span>
-                <span className="font-mono text-xl font-extrabold text-white">{weeklyStats.totalMeetings}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrilldownShowAllHistory(false);
+                  setReportTaskDrilldown({ type: 'reunion' });
+                }}
+                className="text-left bg-white/5 hover:bg-white/15 border border-white/10 hover:border-indigo-400/60 p-3 rounded-2xl space-y-0.5 transition-all cursor-pointer group"
+                title="Clic para ver historial completo de Reuniones"
+              >
+                <span className="text-[10px] uppercase font-bold text-stone-400 group-hover:text-indigo-300 block">🤝 Reuniones</span>
+                <span className="font-mono text-xl font-extrabold text-white block">{weeklyStats.totalMeetings}</span>
                 <span className="text-[10px] text-emerald-400 font-semibold block">
                   {weeklyStats.meetingsGoalPercent}% meta
                 </span>
-              </div>
+              </button>
 
-              <div className="bg-white/5 border border-teal-400/30 p-3 rounded-2xl space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-teal-300 block">🏆 Cierres (Mes)</span>
-                <span className="font-mono text-xl font-extrabold text-white">{weeklyStats.totalAgreementsClosed}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrilldownShowAllHistory(false);
+                  setReportTaskDrilldown({ type: 'acuerdo' });
+                }}
+                className="text-left bg-white/5 hover:bg-white/15 border border-teal-400/30 hover:border-teal-300 p-3 rounded-2xl space-y-0.5 transition-all cursor-pointer group"
+                title="Clic para ver historial completo de Cierres y Acuerdos"
+              >
+                <span className="text-[10px] uppercase font-bold text-teal-300 block">🏆 Cierres</span>
+                <span className="font-mono text-xl font-extrabold text-white block">{weeklyStats.totalAgreementsClosed}</span>
                 <span className="text-[10px] text-amber-300 font-semibold block">
                   {weeklyStats.agreementsGoalPercent}% meta
                   {weeklyStats.totalAgreementsFollowup > 0 ? ` · ${weeklyStats.totalAgreementsFollowup} seg.` : ''}
                 </span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -1136,7 +1327,7 @@ export function SalesSection({
                         {item.executive.name}
                       </h4>
                       <span className="text-xs text-stone-500 font-medium">
-                        {item.executive.role} · {item.totalActivities} actividades esta semana
+                        {item.executive.role} · {item.totalActivities} actividades en el periodo
                       </span>
                     </div>
                   </div>
@@ -1151,16 +1342,23 @@ export function SalesSection({
                   </div>
                 </div>
 
-                {/* Barras de Progreso de Tareas Clave */}
-                <div className="space-y-3 text-xs">
+                {/* Barras de Progreso de Tareas Clave (clickables para ver historial completo) */}
+                <div className="space-y-2.5 text-xs">
                   {/* Llamadas */}
-                  <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrilldownShowAllHistory(false);
+                      setReportTaskDrilldown({ type: 'llamada', executive: item.executive });
+                    }}
+                    className="w-full text-left space-y-1 p-1.5 -mx-1.5 rounded-xl hover:bg-stone-50 transition-colors cursor-pointer group"
+                  >
                     <div className="flex items-center justify-between text-stone-700">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span>📞</span> Llamadas (Meta semanal: 25)
+                      <span className="font-bold flex items-center gap-1.5 group-hover:text-blue-700">
+                        <span>📞</span> Llamadas (Meta ref: 25)
                       </span>
                       <span className="font-mono font-bold text-stone-900">
-                        {item.calls}/25 · {item.callsPercent}% ({item.callsAnswered} contestadas)
+                        {item.calls} ({item.callsPercent}%) · {item.callsAnswered} resp. →
                       </span>
                     </div>
                     <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden border border-stone-200">
@@ -1171,16 +1369,23 @@ export function SalesSection({
                         style={{ width: `${Math.min(100, item.callsPercent)}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
 
                   {/* Correos Comerciales */}
-                  <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrilldownShowAllHistory(false);
+                      setReportTaskDrilldown({ type: 'correo', executive: item.executive });
+                    }}
+                    className="w-full text-left space-y-1 p-1.5 -mx-1.5 rounded-xl hover:bg-stone-50 transition-colors cursor-pointer group"
+                  >
                     <div className="flex items-center justify-between text-stone-700">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span>✉️</span> Correos Comerciales (Meta semanal: 25)
+                      <span className="font-bold flex items-center gap-1.5 group-hover:text-sky-700">
+                        <span>✉️</span> Correos Comerciales (Meta ref: 25)
                       </span>
                       <span className="font-mono font-bold text-stone-900">
-                        {item.emails}/25 · {item.emailsPercent}%
+                        {item.emails} · {item.emailsPercent}% →
                       </span>
                     </div>
                     <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden border border-stone-200">
@@ -1191,16 +1396,23 @@ export function SalesSection({
                         style={{ width: `${Math.min(100, item.emailsPercent)}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
 
                   {/* Prospectos */}
-                  <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrilldownShowAllHistory(false);
+                      setReportTaskDrilldown({ type: 'prospecto', executive: item.executive });
+                    }}
+                    className="w-full text-left space-y-1 p-1.5 -mx-1.5 rounded-xl hover:bg-stone-50 transition-colors cursor-pointer group"
+                  >
                     <div className="flex items-center justify-between text-stone-700">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span>🎯</span> Prospectos Nuevos (Meta: 2)
+                      <span className="font-bold flex items-center gap-1.5 group-hover:text-emerald-700">
+                        <span>🎯</span> Prospectos Nuevos (Meta ref: 2)
                       </span>
                       <span className="font-mono font-bold text-stone-900">
-                        {item.prospects}/2 · {item.prospectsPercent}%
+                        {item.prospects} · {item.prospectsPercent}% →
                       </span>
                     </div>
                     <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden border border-stone-200">
@@ -1211,16 +1423,23 @@ export function SalesSection({
                         style={{ width: `${Math.min(100, item.prospectsPercent)}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
 
                   {/* Seguimientos */}
-                  <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrilldownShowAllHistory(false);
+                      setReportTaskDrilldown({ type: 'seguimiento', executive: item.executive });
+                    }}
+                    className="w-full text-left space-y-1 p-1.5 -mx-1.5 rounded-xl hover:bg-stone-50 transition-colors cursor-pointer group"
+                  >
                     <div className="flex items-center justify-between text-stone-700">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span>🔄</span> Seguimiento de Clientes (Meta semanal: 10)
+                      <span className="font-bold flex items-center gap-1.5 group-hover:text-amber-700">
+                        <span>🔄</span> Seguimiento de Clientes (Meta ref: 10)
                       </span>
                       <span className="font-mono font-bold text-stone-900">
-                        {item.followups}/10 · {item.followupsPercent}%
+                        {item.followups} · {item.followupsPercent}% →
                       </span>
                     </div>
                     <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden border border-stone-200">
@@ -1231,16 +1450,23 @@ export function SalesSection({
                         style={{ width: `${Math.min(100, item.followupsPercent)}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
 
                   {/* Cotizaciones */}
-                  <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrilldownShowAllHistory(false);
+                      setReportTaskDrilldown({ type: 'cotizacion', executive: item.executive });
+                    }}
+                    className="w-full text-left space-y-1 p-1.5 -mx-1.5 rounded-xl hover:bg-stone-50 transition-colors cursor-pointer group"
+                  >
                     <div className="flex items-center justify-between text-stone-700">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span>📑</span> Cotizaciones (Meta semanal: 3)
+                      <span className="font-bold flex items-center gap-1.5 group-hover:text-purple-700">
+                        <span>📑</span> Cotizaciones (Meta ref: 3)
                       </span>
                       <span className="font-mono font-bold text-stone-900">
-                        {item.quotes}/3 · {item.quotesPercent}% · {formatCurrency(item.quoteAmount, 'MXN')}
+                        {item.quotes} ({item.quotesPercent}%) · {formatCurrency(item.quoteAmount, 'MXN')} →
                       </span>
                     </div>
                     <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden border border-stone-200">
@@ -1251,16 +1477,23 @@ export function SalesSection({
                         style={{ width: `${Math.min(100, item.quotesPercent)}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
 
-                  {/* Visitas Presenciales (1 cada 15-21 días) */}
-                  <div className="space-y-1">
+                  {/* Visitas Presenciales */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrilldownShowAllHistory(false);
+                      setReportTaskDrilldown({ type: 'visita', executive: item.executive });
+                    }}
+                    className="w-full text-left space-y-1 p-1.5 -mx-1.5 rounded-xl hover:bg-stone-50 transition-colors cursor-pointer group"
+                  >
                     <div className="flex items-center justify-between text-stone-700">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span>📍</span> Visitas Presenciales (1 c/15–21 días)
+                      <span className="font-bold flex items-center gap-1.5 group-hover:text-rose-700">
+                        <span>📍</span> Visitas Presenciales (Meta ref: 1)
                       </span>
                       <span className="font-mono font-bold text-stone-900">
-                        {item.visits}/1 · {item.visitsPercent}%{item.visitsCancelled > 0 ? ` · ${item.visitsCancelled} cancel.` : ''}
+                        {item.visits} ({item.visitsPercent}%){item.visitsCancelled > 0 ? ` · ${item.visitsCancelled} cancel.` : ''} →
                       </span>
                     </div>
                     <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden border border-stone-200">
@@ -1271,16 +1504,23 @@ export function SalesSection({
                         style={{ width: `${Math.min(100, item.visitsPercent)}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
 
-                  {/* Reuniones Comerciales (1 cada 15 días) */}
-                  <div className="space-y-1">
+                  {/* Reuniones Comerciales */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrilldownShowAllHistory(false);
+                      setReportTaskDrilldown({ type: 'reunion', executive: item.executive });
+                    }}
+                    className="w-full text-left space-y-1 p-1.5 -mx-1.5 rounded-xl hover:bg-stone-50 transition-colors cursor-pointer group"
+                  >
                     <div className="flex items-center justify-between text-stone-700">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span>🤝</span> Reuniones Comerciales (1 c/15 días)
+                      <span className="font-bold flex items-center gap-1.5 group-hover:text-indigo-700">
+                        <span>🤝</span> Reuniones Comerciales (Meta ref: 1)
                       </span>
                       <span className="font-mono font-bold text-stone-900">
-                        {item.meetings}/1 · {item.meetingsPercent}% (Zoom/Meet/Scouting)
+                        {item.meetings} · {item.meetingsPercent}% →
                       </span>
                     </div>
                     <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden border border-stone-200">
@@ -1291,16 +1531,23 @@ export function SalesSection({
                         style={{ width: `${Math.min(100, item.meetingsPercent)}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
 
-                  {/* Acuerdos Comerciales (1 cierre al mes) */}
-                  <div className="space-y-1">
+                  {/* Acuerdos Comerciales */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrilldownShowAllHistory(false);
+                      setReportTaskDrilldown({ type: 'acuerdo', executive: item.executive });
+                    }}
+                    className="w-full text-left space-y-1 p-1.5 -mx-1.5 rounded-xl hover:bg-stone-50 transition-colors cursor-pointer group"
+                  >
                     <div className="flex items-center justify-between text-stone-700">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span>🏆</span> Acuerdos Comerciales (1 cierre/mes)
+                      <span className="font-bold flex items-center gap-1.5 group-hover:text-teal-700">
+                        <span>🏆</span> Acuerdos Comerciales (Meta ref: 1)
                       </span>
                       <span className="font-mono font-bold text-stone-900">
-                        {item.agreementsClosed}/1 · {item.agreementsPercent}%{item.agreementsFollowup > 0 ? ` · ${item.agreementsFollowup} seg.` : ''}
+                        {item.agreementsClosed} · {item.agreementsPercent}%{item.agreementsFollowup > 0 ? ` · ${item.agreementsFollowup} seg.` : ''} →
                       </span>
                     </div>
                     <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden border border-stone-200">
@@ -1311,7 +1558,7 @@ export function SalesSection({
                         style={{ width: `${Math.min(100, item.agreementsPercent)}%` }}
                       />
                     </div>
-                  </div>
+                  </button>
 
                   {/* Resumen rápido de Seguimientos */}
                   <div className="grid grid-cols-3 gap-2 pt-2 text-center text-[11px]">
@@ -1358,7 +1605,7 @@ export function SalesSection({
                     </div>
                   ) : (
                     <span className="text-xs text-stone-400 italic">
-                      Sin registros en la semana actual.
+                      Sin registros en este rango de fechas.
                     </span>
                   )}
                 </div>
@@ -1367,6 +1614,187 @@ export function SalesSection({
           </div>
         </div>
       )}
+
+      {/* MODAL DE HISTORIAL COMPLETO DE UNA TAREA DESDE REPORTE DE VENTAS */}
+      {reportTaskDrilldown && (() => {
+        const catDef = SALES_TASK_CATEGORIES.find((c) => c.type === reportTaskDrilldown.type)!;
+        const targetExec = reportTaskDrilldown.executive;
+        const allForTask = visibleActivities
+          .filter((a) => {
+            if (a.type !== reportTaskDrilldown.type) return false;
+            if (targetExec) return matchesExecutiveActivity(a, targetExec);
+            if (isCurrentUserAdmin && reportExecutiveFilter !== 'all') {
+              return a.executiveName.toLowerCase().trim() === reportExecutiveFilter.toLowerCase().trim();
+            }
+            return true;
+          })
+          .sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+
+        const rangeForTask = allForTask.filter((a) => {
+          if (reportDateFrom && a.date < reportDateFrom) return false;
+          if (reportDateTo && a.date > reportDateTo) return false;
+          return true;
+        });
+
+        const displayedActs = drilldownShowAllHistory ? allForTask : rangeForTask;
+        const totalQuoteSum = displayedActs.reduce((acc, a) => acc + (a.amount || 0), 0);
+        const answeredCount = displayedActs.filter((a) => a.answered).length;
+        const cancelledCount = displayedActs.filter((a) => a.visitStatus === 'cancelada').length;
+        const closedCount = displayedActs.filter((a) => a.agreementStatus !== 'sin_cierre').length;
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
+            <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-3xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain">
+              <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-4">
+                <div>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${catDef.accentBg} ${catDef.color} ${catDef.borderColor}`}>
+                    <span>{catDef.icon}</span>
+                    <span>{catDef.title}</span>
+                  </span>
+                  <h3 className="font-editorial text-xl sm:text-2xl font-extrabold text-stone-900 mt-1.5">
+                    {targetExec
+                      ? `Historial de ${targetExec.name}`
+                      : reportExecutiveFilter !== 'all'
+                        ? `Historial de ${reportExecutiveFilter}`
+                        : 'Historial del Equipo de Ventas'}
+                  </h3>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    {catDef.targetLabel} · {catDef.description}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReportTaskDrilldown(null)}
+                  className="min-h-[40px] min-w-[40px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Switcher: Rango actual vs Historial Completo */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-stone-50 p-3 rounded-2xl border border-stone-200">
+                <div className="inline-flex p-1 rounded-xl bg-stone-200/70 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setDrilldownShowAllHistory(false)}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      !drilldownShowAllHistory ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'
+                    }`}
+                  >
+                    Rango seleccionado ({rangeForTask.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDrilldownShowAllHistory(true)}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      drilldownShowAllHistory ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'
+                    }`}
+                  >
+                    Historial completo ({allForTask.length})
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-bold text-stone-700">
+                  <span>{displayedActs.length} registros</span>
+                  {reportTaskDrilldown.type === 'llamada' && displayedActs.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200">
+                      {answeredCount} contestadas ({Math.round((answeredCount / displayedActs.length) * 100)}%)
+                    </span>
+                  )}
+                  {reportTaskDrilldown.type === 'cotizacion' && (
+                    <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200">
+                      Total: {formatCurrency(totalQuoteSum, 'MXN')}
+                    </span>
+                  )}
+                  {reportTaskDrilldown.type === 'visita' && cancelledCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200">
+                      {cancelledCount} canceladas
+                    </span>
+                  )}
+                  {reportTaskDrilldown.type === 'acuerdo' && (
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      {closedCount} cerrados
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Listado Detallado de Registros */}
+              <div className="space-y-2.5 max-h-[52vh] overflow-y-auto pr-1">
+                {displayedActs.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-stone-400 bg-stone-50 rounded-2xl border border-dashed border-stone-200">
+                    No hay registros de esta tarea en el periodo seleccionado. Prueba cambiar a &quot;Historial completo&quot;.
+                  </div>
+                ) : (
+                  displayedActs.map((act) => (
+                    <div
+                      key={act.id}
+                      className="p-3.5 rounded-2xl border border-stone-200 bg-white hover:border-stone-300 space-y-1.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-bold text-stone-900">
+                            {act.clientName || act.company || act.receiverName || act.topic || act.folio || 'Registro'}
+                          </span>
+                          {act.company && act.clientName && (
+                            <span className="text-[11px] text-stone-500">· {act.company}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 text-[11px] font-mono text-stone-500">
+                          <span>📅 {formatDate(act.date)}</span>
+                          {act.time && <span>⏰ {act.time}</span>}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-600">
+                        <span className="font-semibold text-indigo-800">👤 {act.executiveName}</span>
+                        {act.phone && <span>· 📞 {act.phone}</span>}
+                        {act.email && <span>· ✉️ {act.email}</span>}
+                        {act.subject && <span>· Asunto: {act.subject}</span>}
+                        {act.hotel && <span>· 🏨 {act.hotel}</span>}
+                        {act.amount ? (
+                          <span className="font-mono font-bold text-emerald-800">
+                            · {formatCurrency(act.amount, 'MXN')}
+                          </span>
+                        ) : null}
+                        {act.type === 'llamada' && (
+                          <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${act.answered ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>
+                            {act.answered ? 'Contestada' : 'Sin respuesta'}
+                          </span>
+                        )}
+                        {act.type === 'visita' && act.visitStatus === 'cancelada' && (
+                          <span className="px-1.5 py-0.5 rounded font-bold text-[10px] bg-rose-50 text-rose-700">
+                            Cancelada
+                          </span>
+                        )}
+                      </div>
+
+                      {(act.notes || act.clientFeedback) && (
+                        <p className="text-[11px] text-stone-600 bg-stone-50 p-2 rounded-xl border border-stone-100 leading-relaxed">
+                          {act.notes || act.clientFeedback}
+                        </p>
+                      )}
+
+                      {(act.evidenceUrl || act.proofUrl) && safeExternalUrl(act.evidenceUrl || act.proofUrl || '') && (
+                        <div>
+                          <a
+                            href={safeExternalUrl(act.evidenceUrl || act.proofUrl || '')!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline"
+                          >
+                            📎 Ver evidencia adjunta →
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* MODAL DETALLADO DE EJECUTIVO & TAREA (AL HACER CLIC EN SU TARJETA) */}
       {activeModal && (
