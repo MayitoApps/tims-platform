@@ -1775,18 +1775,38 @@ export function SalesSection({
                         </p>
                       )}
 
-                      {(act.evidenceUrl || act.proofUrl) && safeExternalUrl(act.evidenceUrl || act.proofUrl || '') && (
-                        <div>
-                          <a
-                            href={safeExternalUrl(act.evidenceUrl || act.proofUrl || '')!}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline"
-                          >
-                            📎 Ver evidencia adjunta →
-                          </a>
-                        </div>
-                      )}
+                      {(() => {
+                        const itemEvidence =
+                          act.cancellationProofUrl ||
+                          act.attendanceProofUrl ||
+                          act.invitationProofUrl ||
+                          act.evidenceUrl ||
+                          act.proofUrl;
+                        if (!itemEvidence || safeExternalUrl(itemEvidence) === '#') return null;
+                        const safeHref = safeExternalUrl(itemEvidence);
+                        const isImg = /\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(safeHref);
+                        return (
+                          <div className="space-y-1.5 pt-1">
+                            <a
+                              href={safeHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline"
+                            >
+                              📎 Ver evidencia adjunta →
+                            </a>
+                            {isImg && (
+                              <a href={safeHref} target="_blank" rel="noopener noreferrer" className="block w-fit">
+                                <img
+                                  src={safeHref}
+                                  alt="Evidencia adjunta"
+                                  className="max-h-28 rounded-xl border border-stone-200 object-cover shadow-2xs"
+                                />
+                              </a>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   ))
                 )}
@@ -2023,15 +2043,27 @@ export function SalesSection({
 
                           <div>
                             <label className="block text-stone-700 font-bold mb-1">
-                              Vínculo del correo / Drive / Captura (opcional si pegas copia)
+                              Vínculo del correo / Drive / Captura o Foto/PDF (opcional si pegas copia)
                             </label>
-                            <input
-                              type="url"
-                              value={evidenceUrl}
-                              onChange={(e) => setEvidenceUrl(e.target.value)}
-                              placeholder="https://..."
-                              className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900"
-                            />
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                type="text"
+                                value={evidenceUrl}
+                                onChange={(e) => setEvidenceUrl(e.target.value)}
+                                placeholder="Sube captura/PDF o pega enlace https://..."
+                                className="flex-1 border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
+                              />
+                              <label className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors">
+                                <span>{isUploadingEvidence ? '⏳ Subiendo...' : '📤 Subir Foto / PDF'}</span>
+                                <input
+                                  type="file"
+                                  accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                  disabled={isUploadingEvidence}
+                                  onChange={(e) => handleUploadEvidenceFile(e, setEvidenceUrl)}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
                           </div>
 
                           <div>
@@ -2192,14 +2224,26 @@ export function SalesSection({
                           </div>
 
                           <div>
-                            <label className="block text-stone-700 font-bold mb-1">Evidencia del Contacto (Enlace o fotografía)</label>
-                            <input
-                              type="text"
-                              value={evidenceUrl}
-                              onChange={(e) => setEvidenceUrl(e.target.value)}
-                              placeholder="https://drive.google.com/... o captura de pantalla"
-                              className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900"
-                            />
+                            <label className="block text-stone-700 font-bold mb-1">Evidencia del Contacto (Foto, PDF o enlace)</label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                type="text"
+                                value={evidenceUrl}
+                                onChange={(e) => setEvidenceUrl(e.target.value)}
+                                placeholder="Sube captura/foto/PDF o pega enlace..."
+                                className="flex-1 border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
+                              />
+                              <label className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors">
+                                <span>{isUploadingEvidence ? '⏳ Subiendo...' : '📤 Subir Foto / PDF'}</span>
+                                <input
+                                  type="file"
+                                  accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                  disabled={isUploadingEvidence}
+                                  onChange={(e) => handleUploadEvidenceFile(e, setEvidenceUrl)}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
                           </div>
                         </div>
                       )}
@@ -2302,14 +2346,26 @@ export function SalesSection({
                           </div>
 
                           <div>
-                            <label className="block text-stone-700 font-bold mb-1">Comprobante de Envío (Enlace / PDF / Foto)</label>
-                            <input
-                              type="text"
-                              value={proofUrl}
-                              onChange={(e) => setProofUrl(e.target.value)}
-                              placeholder="Enlace al correo enviado, WhatsApp o documento"
-                              className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900"
-                            />
+                            <label className="block text-stone-700 font-bold mb-1">Comprobante de Envío (Foto / PDF / Enlace)</label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                type="text"
+                                value={proofUrl}
+                                onChange={(e) => setProofUrl(e.target.value)}
+                                placeholder="Sube PDF/captura o pega enlace..."
+                                className="flex-1 border border-stone-300 rounded-xl px-3 py-2 text-stone-900 bg-white"
+                              />
+                              <label className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors">
+                                <span>{isUploadingEvidence ? '⏳ Subiendo...' : '📤 Subir Foto / PDF'}</span>
+                                <input
+                                  type="file"
+                                  accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                  disabled={isUploadingEvidence}
+                                  onChange={(e) => handleUploadEvidenceFile(e, setProofUrl)}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
                           </div>
                         </div>
                       )}
