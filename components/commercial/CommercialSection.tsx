@@ -16,6 +16,8 @@ import {
   CommercialTask,
   CommercialTaskStage,
   ADMIN_EMAILS,
+  COMMERCIAL_EXECUTIVE_GOALS,
+  getCommercialExecutiveGoal,
   isAdminEmail,
   isUserAdmin,
   matchesUserIdentity
@@ -27,6 +29,7 @@ import { QuotationPrintModal } from './QuotationPrintModal';
 import { InvoicesTab } from './InvoicesTab';
 import { CommercialMetricsTab } from './CommercialMetricsTab';
 import { ExpedientesTab } from './ExpedientesTab';
+import { ConfettiBurst } from '@/components/ConfettiBurst';
 
 interface CommercialSectionProps {
   deals: HotelDeal[];
@@ -121,6 +124,9 @@ export function CommercialSection({
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [filterDateTo, setFilterDateTo] = useState('');
   const [eventSearchQuery, setEventSearchQuery] = useState('');
+  const [historialGoalMonth, setHistorialGoalMonth] = useState(() => getLocalDateStr().slice(0, 7));
+  const [confettiKey, setConfettiKey] = useState(0);
+  const [confettiMessage, setConfettiMessage] = useState<string | null>(null);
 
   const totalInvoicesCount = useMemo(() => {
     return deals.reduce((acc, d) => acc + (d.invoices?.length || 0), 0);
@@ -1267,6 +1273,8 @@ export function CommercialSection({
   };
 
   const notifyQuotedConflictsOnContract = (signedDeal: HotelDeal) => {
+    setConfettiMessage(`¡Contrato cerrado: ${signedDeal.companyOrAgency}!`);
+    setConfettiKey((k) => k + 1);
     if (!onAddNotification) return;
     const signedRange: DealDateOption = {
       id: 'primary',
@@ -1355,6 +1363,11 @@ export function CommercialSection({
 
   return (
     <div className="space-y-6">
+      <ConfettiBurst
+        triggerKey={confettiKey}
+        message={confettiMessage}
+        onComplete={() => setConfettiKey(0)}
+      />
       {/* Hospitality Header with Warm Gold & Emerald Tones */}
       <div className="bg-linear-to-r from-emerald-800 via-teal-700 to-amber-700 rounded-2xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
         <div className="absolute right-0 top-0 w-80 h-80 bg-white/10 rounded-full blur-2xl pointer-events-none" />
@@ -2181,6 +2194,133 @@ export function CommercialSection({
       {/* SUB-VIEW 3: HISTORIAL DE EVENTOS CONCLUIDOS */}
       {subView === 'historial' && (
         <div className="space-y-4">
+          {/* Meta Mensual y Avance Real por Ejecutivo */}
+          {(() => {
+            const visibleExecs = !isCurrentUserAdmin && currentUser
+              ? [
+                  {
+                    name: currentUser.name,
+                    email: currentUser.email,
+                    initials: currentUser.initials || currentUser.name.slice(0, 2).toUpperCase(),
+                    goalMXN: getCommercialExecutiveGoal(currentUser.email, currentUser.name) || 0
+                  }
+                ]
+              : COMMERCIAL_EXECUTIVE_GOALS.filter(
+                  (u) =>
+                    selectedExecutiveFilter === 'all' ||
+                    u.name.toLowerCase().trim() === selectedExecutiveFilter.toLowerCase().trim()
+                ).map((u) => ({
+                  name: u.name,
+                  email: u.email,
+                  initials: u.initials,
+                  goalMXN: u.commercialGoalMXN || 0
+                }));
+
+            const monthDeals = deals.filter((d) => {
+              const refDate = (d.checkInDate || d.createdAt || '').trim();
+              return refDate.startsWith(historialGoalMonth) && d.stage !== 'perdido';
+            });
+
+            return (
+              <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3">
+                  <div>
+                    <h4 className="font-editorial text-lg font-extrabold text-stone-900 flex items-center gap-2">
+                      <span>🎯</span> Meta Mensual &amp; Venta Real por Ejecutivo
+                    </h4>
+                    <p className="text-[11px] text-stone-500">
+                      Solo suma dinero real ingresado (anticipos y liquidaciones) del mes seleccionado.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Mes:</span>
+                    <input
+                      type="month"
+                      value={historialGoalMonth}
+                      onChange={(e) => setHistorialGoalMonth(e.target.value)}
+                      aria-label="Mes de meta mensual"
+                      className="min-h-[38px] sm:min-h-0 text-xs bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 font-mono font-bold text-stone-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className={visibleExecs.length === 1 ? 'grid grid-cols-1 max-w-md gap-3' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'}>
+                  {visibleExecs.map((exec) => {
+                    const execMonthDeals = monthDeals.filter((d) =>
+                      matchesUserIdentity({ email: exec.email, name: exec.name }, d.assignedEmail, d.assignedRep)
+                    );
+                    const soldReal = execMonthDeals.reduce((sum, d) => sum + getDealRealIncome(d), 0);
+                    const paidCount = execMonthDeals.filter((d) => getDealRealIncome(d) > 0).length;
+                    const prog = calculateProgressPercent(soldReal, exec.goalMXN);
+                    const remaining = Math.max(0, exec.goalMXN - soldReal);
+
+                    return (
+                      <div
+                        key={exec.email || exec.name}
+                        className="bg-stone-50/80 border border-stone-200 rounded-2xl p-4 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-emerald-800 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                              {exec.initials}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-bold text-xs text-stone-900 truncate">{exec.name}</div>
+                              <div className="text-[10px] text-stone-500">
+                                {paidCount} {paidCount === 1 ? 'evento con pago' : 'eventos con pago'}
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-full border shrink-0 ${
+                              prog.raw >= 100
+                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                : prog.raw >= 50
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-white text-stone-700 border-stone-200'
+                            }`}
+                          >
+                            {prog.formatted}
+                          </span>
+                        </div>
+
+                        <div className="h-2 w-full bg-stone-200 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full transition-all duration-500 ${
+                              prog.raw >= 100 ? 'bg-emerald-600' : 'bg-emerald-500'
+                            }`}
+                            style={{ width: `${Math.min(100, prog.capped)}%` }}
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-1.5 text-[10px] pt-0.5">
+                          <div>
+                            <span className="text-stone-400 block">Vendido</span>
+                            <span className="font-mono font-bold text-emerald-900">
+                              {formatCurrency(soldReal, 'MXN')}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-stone-400 block">Meta Mes</span>
+                            <span className="font-mono font-bold text-stone-800">
+                              {exec.goalMXN > 0 ? formatCurrency(exec.goalMXN, 'MXN') : 'Sin meta'}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-stone-400 block">Falta</span>
+                            <span className="font-mono font-bold text-amber-800">
+                              {exec.goalMXN > 0 ? formatCurrency(remaining, 'MXN') : '—'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-2xs">
               <div className="text-[11px] font-bold uppercase tracking-wider text-stone-400">

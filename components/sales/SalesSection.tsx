@@ -14,6 +14,7 @@ import {
 } from '@/lib/types';
 import { HOTEL_PROPERTIES } from '@/lib/initial-data';
 import { formatCurrency, formatDate, safeExternalUrl, calculateProgressPercent, readPersistedNavValue, writePersistedNavValue } from '@/lib/utils';
+import { ConfettiBurst } from '@/components/ConfettiBurst';
 
 interface SalesSectionProps {
   activities: SalesActivity[];
@@ -109,6 +110,8 @@ export function SalesSection({
     executive?: SalesExecutive;
   } | null>(null);
   const [drilldownShowAllHistory, setDrilldownShowAllHistory] = useState(false);
+  const [confettiKey, setConfettiKey] = useState(0);
+  const [confettiMessage, setConfettiMessage] = useState<string | null>(null);
 
   // Executives list: 6 ejecutivos oficiales de Ventas (enriquecidos con avatar de Google si ya ingresaron).
   // Si el usuario NO es administrador, únicamente ve su propia tarjeta.
@@ -497,6 +500,30 @@ export function SalesSection({
         });
       }
     } else {
+      const countsTowardGoal =
+        (categoryType !== 'visita' || visitStatus !== 'cancelada') &&
+        (categoryType !== 'acuerdo' || agreementStatus !== 'sin_cierre');
+      if (countsTowardGoal) {
+        const prevProg = getExecutiveProgress(executive, categoryType);
+        const reachedGoalNow =
+          prevProg.currentCount < prevProg.target && prevProg.currentCount + 1 >= prevProg.target;
+        const closedAgreementNow = categoryType === 'acuerdo' && agreementStatus === 'cerrado';
+        if (reachedGoalNow || closedAgreementNow) {
+          const catInfo = SALES_TASK_CATEGORIES.find((c) => c.type === categoryType);
+          const cadenceWord =
+            catInfo?.cadence === 'diaria'
+              ? 'diaria'
+              : catInfo?.cadence === 'semanal'
+                ? 'semanal'
+                : 'mensual / quincenal';
+          setConfettiMessage(
+            closedAgreementNow
+              ? `¡Cierre de acuerdo registrado por ${executive.name}!`
+              : `¡Meta ${cadenceWord} de ${catInfo?.shortTitle || 'tarea'} cumplida!`
+          );
+          setConfettiKey((k) => k + 1);
+        }
+      }
       onAddActivity(baseActivity);
     }
 
@@ -713,6 +740,11 @@ export function SalesSection({
 
   return (
     <div className="space-y-6">
+      <ConfettiBurst
+        triggerKey={confettiKey}
+        message={confettiMessage}
+        onComplete={() => setConfettiKey(0)}
+      />
       {/* Top Header & Navigation Switcher */}
       <div className="bg-white border border-stone-200 rounded-3xl p-5 sm:p-7 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
