@@ -963,7 +963,8 @@ export default function Home() {
         showToast(`⚠️ Error al guardar evento en BD: ${data?.error || res.statusText}`);
         return;
       }
-      showToast(`Cotización / Evento ${nextCode} guardado en Postgres`);
+      const savedDeal: HotelDeal = data?.deal || created;
+      showToast(`Cotización / Evento ${savedDeal.code} guardado y registrado en Ventas`);
       if (data?.deal) {
         setDeals((prev) => {
           const updated = prev.map((d) => (d.id === created.id ? data.deal : d));
@@ -973,6 +974,58 @@ export default function Home() {
           return updated;
         });
       }
+
+      // Registrar automáticamente la cotización en el módulo de Ventas (sin doble captura)
+      const linkedQuote: SalesActivity = {
+        id: `act-quote-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        type: 'cotizacion',
+        executiveName: savedDeal.assignedRep || currentUser?.name || 'Equipo Comercial',
+        executiveEmail: savedDeal.assignedEmail || currentUser?.email,
+        date: getLocalDateStr(),
+        time: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }),
+        folio: savedDeal.code,
+        clientName: savedDeal.companyOrAgency || savedDeal.clientName,
+        company: savedDeal.companyOrAgency,
+        hotel: savedDeal.hotelName,
+        eventDates: savedDeal.isHourlyEvent
+          ? savedDeal.checkInDate
+          : `${savedDeal.checkInDate} al ${savedDeal.checkOutDate}`,
+        quantity: savedDeal.attendeesCount || 1,
+        service: (savedDeal.selectedSpaces || []).join(', ') || 'Evento / Grupo',
+        amount: Number(savedDeal.totalValue) || 0,
+        validUntil: savedDeal.paymentDueDate || savedDeal.checkInDate,
+        notes: savedDeal.notes || 'Registrada automáticamente desde Comercialización',
+        createdAt: new Date().toISOString()
+      };
+
+      setSalesActivities((prev) => {
+        const nextActs = [linkedQuote, ...prev];
+        try {
+          localStorage.setItem('tims_sales_activities', JSON.stringify(nextActs));
+        } catch {}
+        return nextActs;
+      });
+
+      fetch('/api/sales-activities', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(linkedQuote)
+      })
+        .then((r) => r.json())
+        .then((actData) => {
+          if (actData?.activity) {
+            setSalesActivities((prev) => {
+              const updated = prev.map((a) => (a.id === linkedQuote.id ? actData.activity : a));
+              try {
+                localStorage.setItem('tims_sales_activities', JSON.stringify(updated));
+              } catch {}
+              return updated;
+            });
+          }
+        })
+        .catch((err) => {
+          console.error('Error syncing auto-quote to sales activities:', err);
+        });
     } catch (err) {
       console.error('Error saving deal to DB:', err);
       showToast('⚠️ No se pudo conectar con la base de datos al guardar el evento');
