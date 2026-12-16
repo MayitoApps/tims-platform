@@ -406,10 +406,14 @@ export function SalesSection({
       baseActivity.evidenceUrl = evidenceUrl.trim() || undefined;
       baseActivity.notes = notes.trim() || undefined;
     } else if (categoryType === 'prospecto') {
+      if (!phone.trim() && !email.trim()) {
+        setUploadError('Debes ingresar al menos el teléfono o el correo electrónico del prospecto.');
+        return;
+      }
       baseActivity.clientName = clientName.trim();
-      baseActivity.phone = phone.trim();
+      baseActivity.phone = phone.trim() || undefined;
       baseActivity.company = company.trim();
-      baseActivity.email = email.trim();
+      baseActivity.email = email.trim() || undefined;
       baseActivity.acquisitionDate = acquisitionDate || formDate;
       baseActivity.notes = notes.trim();
     } else if (categoryType === 'seguimiento') {
@@ -2141,28 +2145,31 @@ export function SalesSection({
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                              <label className="block text-stone-700 font-bold mb-1">Teléfono</label>
-                              <input
-                                type="tel"
-                                required
-                                value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
-                                placeholder="Ej. 55 9876 5432"
-                                className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-stone-700 font-bold mb-1">Correo Electrónico</label>
-                              <input
-                                type="email"
-                                required
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                placeholder="ejemplo@empresa.com"
-                                className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900"
-                              />
+                          <div className="space-y-1.5">
+                            <span className="block text-[11px] font-semibold text-stone-500">
+                              Dato de contacto (ingresa al menos teléfono o correo electrónico):
+                            </span>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-stone-700 font-bold mb-1">Teléfono</label>
+                                <input
+                                  type="tel"
+                                  value={phone}
+                                  onChange={(e) => setPhone(e.target.value)}
+                                  placeholder="Ej. 55 9876 5432"
+                                  className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-stone-700 font-bold mb-1">Correo Electrónico</label>
+                                <input
+                                  type="email"
+                                  value={email}
+                                  onChange={(e) => setEmail(e.target.value)}
+                                  placeholder="ejemplo@empresa.com"
+                                  className="w-full border border-stone-300 rounded-xl px-3 py-2 text-stone-900"
+                                />
+                              </div>
                             </div>
                           </div>
 
