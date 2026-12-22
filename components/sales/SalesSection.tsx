@@ -675,6 +675,17 @@ export function SalesSection({
       const meetingsPercent = meetingsProg.rounded;
       const agreementsPercent = agreementsProg.rounded;
 
+      const weeklyScore = Math.round(
+        (callsProg.capped +
+          emailsProg.capped +
+          prospectsProg.capped +
+          followupsProg.capped +
+          quotesProg.capped) /
+          5
+      );
+      const biweeklyScore = Math.round((visitsProg.capped + meetingsProg.capped) / 2);
+      const monthlyScore = Math.round(agreementsProg.capped);
+
       const overallScore = Math.round(
         (callsProg.capped +
           emailsProg.capped +
@@ -690,6 +701,9 @@ export function SalesSection({
       return {
         executive: exec,
         totalActivities: eRangeActs.length,
+        weeklyScore,
+        biweeklyScore,
+        monthlyScore,
         calls: eCalls.length,
         callsAnswered: eAnswered.length,
         callsPercent,
@@ -1378,8 +1392,68 @@ export function SalesSection({
                   </div>
                 </div>
 
+                {/* 3 Barras Independientes por Periodicidad: Semanal, 15 Días y Mensual */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1 text-[11px]">
+                      <span className="font-bold text-blue-950">📅 Semanales</span>
+                      <span className="font-mono font-extrabold text-blue-900">{item.weeklyScore}%</span>
+                    </div>
+                    <div className="h-2 w-full bg-white rounded-full overflow-hidden border border-blue-200/70">
+                      <div
+                        className={`h-full transition-all duration-500 ${
+                          item.weeklyScore >= 100 ? 'bg-emerald-600' : 'bg-blue-600'
+                        }`}
+                        style={{ width: `${Math.min(100, item.weeklyScore)}%` }}
+                      />
+                    </div>
+                    <span className="text-[9px] text-blue-800/80 block">
+                      Llamadas, Correos, Prospectos, Seg., Cotiz.
+                    </span>
+                  </div>
+
+                  <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1 text-[11px]">
+                      <span className="font-bold text-indigo-950">🗓️ Cada 15 Días</span>
+                      <span className="font-mono font-extrabold text-indigo-900">{item.biweeklyScore}%</span>
+                    </div>
+                    <div className="h-2 w-full bg-white rounded-full overflow-hidden border border-indigo-200/70">
+                      <div
+                        className={`h-full transition-all duration-500 ${
+                          item.biweeklyScore >= 100 ? 'bg-emerald-600' : 'bg-indigo-600'
+                        }`}
+                        style={{ width: `${Math.min(100, item.biweeklyScore)}%` }}
+                      />
+                    </div>
+                    <span className="text-[9px] text-indigo-800/80 block">
+                      Visitas Presenciales y Reuniones
+                    </span>
+                  </div>
+
+                  <div className="bg-teal-50/70 border border-teal-200/80 rounded-2xl p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1 text-[11px]">
+                      <span className="font-bold text-teal-950">🏆 Mensuales</span>
+                      <span className="font-mono font-extrabold text-teal-900">{item.monthlyScore}%</span>
+                    </div>
+                    <div className="h-2 w-full bg-white rounded-full overflow-hidden border border-teal-200/70">
+                      <div
+                        className={`h-full transition-all duration-500 ${
+                          item.monthlyScore >= 100 ? 'bg-emerald-600' : 'bg-teal-600'
+                        }`}
+                        style={{ width: `${Math.min(100, item.monthlyScore)}%` }}
+                      />
+                    </div>
+                    <span className="text-[9px] text-teal-800/80 block">
+                      Acuerdos / Cierres del mes
+                    </span>
+                  </div>
+                </div>
+
                 {/* Barras de Progreso de Tareas Clave (clickables para ver historial completo) */}
                 <div className="space-y-2.5 text-xs">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400 pt-1">
+                    Desglose Semanal ({item.weeklyScore}%)
+                  </div>
                   {/* Llamadas */}
                   <button
                     type="button"
@@ -1516,6 +1590,9 @@ export function SalesSection({
                   </button>
 
                   {/* Visitas Presenciales */}
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400 pt-2 border-t border-stone-100">
+                    Desglose Cada 15 Días ({item.biweeklyScore}%)
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -1570,6 +1647,9 @@ export function SalesSection({
                   </button>
 
                   {/* Acuerdos Comerciales */}
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400 pt-2 border-t border-stone-100">
+                    Desglose Mensual ({item.monthlyScore}%)
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
