@@ -12,6 +12,8 @@ import {
   COMMERCIAL_HOTEL_GOALS,
   COMMERCIAL_HOTEL_TOTAL_GOAL_MXN,
   COMMERCIAL_HOTEL_ANNUAL_TOTAL_GOAL_MXN,
+  COMMERCIAL_HOTEL_WEEKLY_GOALS,
+  COMMERCIAL_HOTEL_WEEKLY_TOTAL_GOAL_MXN,
   COMMERCIAL_EMPRESARIAL_ANNUAL_TOTAL_GOAL_MXN,
   COMMERCIAL_MONTHLY_OTAM_GOALS,
   TEAM_USERS_DIRECTORY,
@@ -82,6 +84,19 @@ function formatCompactCurrency(amount: number): string {
     return `$${Math.round(amount / 1000)}k`;
   }
   return `$${Math.round(amount)}`;
+}
+
+function getCurrentWeekBounds(): { mondayStr: string; sundayStr: string } {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diffToMonday);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { mondayStr: fmt(monday), sundayStr: fmt(sunday) };
 }
 
 /**
@@ -522,6 +537,49 @@ export function CommercialMetricsTab({
   const allHotelsTotalIncome = useMemo(
     () => hotelMetrics.reduce((s, h) => s + (cadenceView === 'annual' ? h.realIncome : h.monthRealIncome), 0),
     [hotelMetrics, cadenceView]
+  );
+
+  const currentWeekBounds = useMemo(() => getCurrentWeekBounds(), []);
+  const hotelWeeklyMetrics = useMemo(() => {
+    const weekDeals = deals.filter((d) => {
+      if (d.stage === 'perdido' || isExpiredWithoutPayment(d)) return false;
+      const dateRef = (d.checkInDate || d.createdAt || '').slice(0, 10);
+      return dateRef >= currentWeekBounds.mondayStr && dateRef <= currentWeekBounds.sundayStr;
+    });
+
+    return COMMERCIAL_HOTEL_WEEKLY_GOALS.map((wg) => {
+      const cleanHotelTarget = normalizeIdentityText(wg.hotelKey);
+      const cleanDisplayTarget = normalizeIdentityText(wg.displayLabel);
+      const matching = weekDeals.filter((d) => {
+        const cleanDealHotel = normalizeIdentityText(d.hotelName);
+        return (
+          cleanDealHotel === cleanHotelTarget ||
+          cleanDealHotel === cleanDisplayTarget ||
+          cleanDealHotel.includes(cleanHotelTarget)
+        );
+      });
+      const weeklyRealIncome = matching.reduce((acc, d) => acc + getDealRealIncome(d), 0);
+      const weeklyGoal = wg.weeklyGoalMXN || 0;
+      const progress = calculateProgressPercent(weeklyRealIncome, weeklyGoal);
+      return {
+        hotelKey: wg.hotelKey,
+        displayLabel: wg.displayLabel,
+        weeklyGoal,
+        weeklyRealIncome,
+        dealsCount: matching.length,
+        progress
+      };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deals, currentWeekBounds, getDealRealIncome, todayStr]);
+
+  const weeklyHotelsTotalIncome = useMemo(
+    () => hotelWeeklyMetrics.reduce((s, h) => s + h.weeklyRealIncome, 0),
+    [hotelWeeklyMetrics]
+  );
+  const weeklyHotelsCombinedProgress = calculateProgressPercent(
+    weeklyHotelsTotalIncome,
+    COMMERCIAL_HOTEL_WEEKLY_TOTAL_GOAL_MXN
   );
 
   // Métricas mensuales de eventos empresariales / OTAM (Enero..Diciembre a partir de Ene 2027)
@@ -1264,6 +1322,97 @@ export function CommercialMetricsTab({
                     {formatCurrency(pipelineVal, 'MXN')}{' '}
                     {activeGoal > 0 && `(${pipelineProgress.formatted})`} · {activeDeals.length} deals
                   </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Metas Semanales por Hotel */}
+      <div className="bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 shadow-xs space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-stone-200 pb-4">
+          <div>
+            <h4 className="font-editorial text-2xl font-bold text-stone-900">
+              📅 Metas Semanales por Hotel
+            </h4>
+            <p className="text-xs text-stone-500">
+              Semana del {currentWeekBounds.mondayStr} al {currentWeekBounds.sundayStr} · Solo suma dinero real (anticipos y liquidaciones).
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-mono bg-stone-100 text-stone-800 px-3 py-1 rounded-full font-bold border border-stone-200">
+              Meta Total Semanal: {formatCurrency(COMMERCIAL_HOTEL_WEEKLY_TOTAL_GOAL_MXN, 'MXN')}
+            </span>
+            <span className="text-[11px] font-mono bg-emerald-50 text-emerald-900 px-3 py-1 rounded-full font-bold border border-emerald-200">
+              Vendido: {formatCurrency(weeklyHotelsTotalIncome, 'MXN')}
+            </span>
+            <span
+              className={`text-[11px] font-mono px-3 py-1 rounded-full font-extrabold border ${getPercentBadgeClass(
+                weeklyHotelsCombinedProgress.raw
+              )}`}
+            >
+              {weeklyHotelsCombinedProgress.formatted} avanzado
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {hotelWeeklyMetrics.map((hw) => {
+            const gap = Math.max(0, hw.weeklyGoal - hw.weeklyRealIncome);
+            return (
+              <div
+                key={hw.hotelKey}
+                className="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-bold text-stone-900 flex items-center gap-1.5">
+                      <span>🏨</span>
+                      <span>{hw.displayLabel}</span>
+                    </div>
+                    <span className="text-[10px] text-stone-500">
+                      {hw.dealsCount} {hw.dealsCount === 1 ? 'evento en la semana' : 'eventos en la semana'}
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-extrabold border shrink-0 ${getPercentBadgeClass(
+                      hw.progress.raw
+                    )}`}
+                  >
+                    {hw.progress.formatted}
+                  </span>
+                </div>
+
+                <div className="h-2.5 w-full bg-stone-200 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-500 ${getProgressBarColor(
+                      hw.progress.raw,
+                      'bg-emerald-600'
+                    )}`}
+                    style={{ width: `${hw.weeklyRealIncome > 0 ? Math.max(6, hw.progress.capped) : 0}%` }}
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5 text-[10px] pt-0.5">
+                  <div>
+                    <span className="text-stone-400 block">Real Sem.</span>
+                    <span className="font-mono font-bold text-emerald-900">
+                      {formatCurrency(hw.weeklyRealIncome, 'MXN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-stone-400 block">Meta Sem.</span>
+                    <span className="font-mono font-bold text-stone-800">
+                      {formatCurrency(hw.weeklyGoal, 'MXN')}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-stone-400 block">Falta</span>
+                    <span className="font-mono font-bold text-amber-800">
+                      {formatCurrency(gap, 'MXN')}
+                    </span>
+                  </div>
                 </div>
               </div>
             );

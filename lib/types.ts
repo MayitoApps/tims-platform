@@ -885,7 +885,22 @@ export interface HotelCommercialGoalDef {
   displayLabel: string;
   /** Meta mensual por propiedad (se multiplica × 12 para el total anual del grupo) */
   goalMXN: number | null;
+  weeklyGoalMXN?: number | null;
 }
+
+export const COMMERCIAL_HOTEL_WEEKLY_GOALS: HotelCommercialGoalDef[] = [
+  { hotelKey: 'Centro Cultural Quinta Soledad', displayLabel: 'Quinta Soledad', goalMXN: 600000, weeklyGoalMXN: 600000 },
+  { hotelKey: 'Orgánico Ajusco', displayLabel: 'Orgánico Ajusco', goalMXN: 400000, weeklyGoalMXN: 400000 },
+  { hotelKey: 'Orgánico Valle de Bravo', displayLabel: 'Valle de Bravo', goalMXN: 150000, weeklyGoalMXN: 150000 },
+  { hotelKey: 'Orgánico Tepoztlán', displayLabel: 'Tepoztlán', goalMXN: 150000, weeklyGoalMXN: 150000 },
+  { hotelKey: 'Frontera 49 Roma Norte', displayLabel: 'Roma Norte (Frontera 49)', goalMXN: 100000, weeklyGoalMXN: 100000 },
+  { hotelKey: 'Origen', displayLabel: 'Origen', goalMXN: 100000, weeklyGoalMXN: 100000 }
+];
+
+export const COMMERCIAL_HOTEL_WEEKLY_TOTAL_GOAL_MXN = COMMERCIAL_HOTEL_WEEKLY_GOALS.reduce(
+  (sum, item) => sum + (item.weeklyGoalMXN || 0),
+  0
+);
 
 export const COMMERCIAL_HOTEL_GOALS: HotelCommercialGoalDef[] = [
   { hotelKey: 'Centro Cultural Quinta Soledad', displayLabel: 'Centro Cultural Quinta Soledad', goalMXN: 2400000 },
