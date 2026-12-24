@@ -459,6 +459,12 @@ export function SalesSection({
         setUploadError('Debes subir o pegar la evidencia del correo de acuerdo o confirmación de la reunión.');
         return;
       }
+      // Las reuniones comerciales se contabilizan en la fecha en que se dan de alta, no en la fecha de la reunión
+      const existingReunion = editingActivityId
+        ? activities.find((a) => a.id === editingActivityId)
+        : undefined;
+      baseActivity.date = existingReunion?.date || todayStr;
+      baseActivity.scheduledDate = formDate || todayStr;
       baseActivity.meetingType = meetingType;
       baseActivity.clientName = clientName.trim();
       baseActivity.invitationProofUrl = invitationProofUrl.trim();
@@ -539,7 +545,7 @@ export function SalesSection({
   // Open edit for an activity item
   const handleEditItem = (act: SalesActivity) => {
     setEditingActivityId(act.id);
-    setFormDate(act.date);
+    setFormDate(act.type === 'reunion' ? (act.scheduledDate || act.date) : act.date);
     setFormTime(act.time || nowTimeStr);
     setClientName(act.clientName || '');
     setPhone(act.phone || '');
@@ -1858,6 +1864,11 @@ export function SalesSection({
                         </div>
                         <div className="flex items-center gap-2 shrink-0 text-[11px] font-mono text-stone-500">
                           <span>📅 {formatDate(act.date)}</span>
+                          {act.type === 'reunion' && act.scheduledDate && act.scheduledDate !== act.date && (
+                            <span className="text-indigo-700 font-bold">
+                              (Reunión: {formatDate(act.scheduledDate)})
+                            </span>
+                          )}
                           {act.time && <span>⏰ {act.time}</span>}
                         </div>
                       </div>
