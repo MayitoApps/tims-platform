@@ -351,6 +351,26 @@ export async function ensureTables(): Promise<boolean> {
       `;
     }
 
+    // Baja total de Estefania Azcona y Diana Marin: revocar acceso y eliminar todos sus registros en BD
+    const revokeMigrationId = 'roster_revoke_estefania_diana_2026_12_29_v6';
+    const existingRevokeMig = await sql`SELECT id FROM app_migrations WHERE id = ${revokeMigrationId} LIMIT 1;`;
+    if (existingRevokeMig.length === 0) {
+      await sql`DELETE FROM hotel_deals WHERE LOWER(COALESCE(assigned_email, '')) IN ('mkt.gohb@gmail.com', 'redessocialesatencionaclientes@gmail.com') OR LOWER(COALESCE(assigned_rep, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín');`;
+      await sql`DELETE FROM commercial_tasks WHERE LOWER(COALESCE(assigned_email, '')) IN ('mkt.gohb@gmail.com', 'redessocialesatencionaclientes@gmail.com') OR LOWER(COALESCE(assigned_to, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín') OR LOWER(COALESCE(created_by, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín');`;
+      await sql`DELETE FROM marketing_tasks WHERE LOWER(COALESCE(assigned_email, '')) IN ('mkt.gohb@gmail.com', 'redessocialesatencionaclientes@gmail.com') OR LOWER(COALESCE(assigned_to, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín') OR LOWER(COALESCE(requested_by, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín');`;
+      await sql`DELETE FROM marketing_campaigns WHERE LOWER(COALESCE(lead_owner, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín');`;
+      await sql`DELETE FROM content_publications WHERE LOWER(COALESCE(responsible, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín');`;
+      await sql`DELETE FROM creative_briefs WHERE LOWER(COALESCE(author, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín');`;
+      await sql`DELETE FROM sales_activities WHERE LOWER(COALESCE(executive_email, '')) IN ('mkt.gohb@gmail.com', 'redessocialesatencionaclientes@gmail.com') OR LOWER(COALESCE(executive_name, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín');`;
+      await sql`DELETE FROM app_notifications WHERE LOWER(COALESCE(target_email, '')) IN ('mkt.gohb@gmail.com', 'redessocialesatencionaclientes@gmail.com') OR LOWER(COALESCE(author_email, '')) IN ('mkt.gohb@gmail.com', 'redessocialesatencionaclientes@gmail.com') OR LOWER(COALESCE(target_name, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín') OR LOWER(COALESCE(author_name, '')) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín');`;
+      await sql`DELETE FROM user_profiles WHERE LOWER(email) IN ('mkt.gohb@gmail.com', 'redessocialesatencionaclientes@gmail.com') OR LOWER(name) IN ('estefania azcona', 'estefanía azcona', 'diana marin', 'diana marín');`;
+
+      await sql`
+        INSERT INTO app_migrations (id) VALUES (${revokeMigrationId})
+        ON CONFLICT (id) DO NOTHING;
+      `;
+    }
+
     tablesInitialized = true;
     return true;
   } catch (error) {

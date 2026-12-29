@@ -86,19 +86,6 @@ export const TEAM_USERS_DIRECTORY: DirectoryUserDef[] = [
     showInMarketing: false
   },
   {
-    id: 'usr-estefania-azcona',
-    name: 'Estefania Azcona',
-    email: 'mkt.gohb@gmail.com',
-    role: 'marketing',
-    initials: 'EA',
-    department: 'Marketing, Comercialización y Ventas',
-    modules: ['marketing', 'commercial', 'sales'],
-    showInSalesBoard: true,
-    showInMarketing: true,
-    commercialGoalMXN: 241000,
-    commercialGoalOrder: 4
-  },
-  {
     id: 'usr-abraham-garcia',
     name: 'Abraham García',
     email: 'otamexperiencias1@gmail.com',
@@ -152,17 +139,6 @@ export const TEAM_USERS_DIRECTORY: DirectoryUserDef[] = [
     commercialGoalMXN: 241600,
     commercialAnnualGoalMXN: 2899200,
     commercialGoalOrder: 7
-  },
-  {
-    id: 'usr-diana-marin',
-    name: 'Diana Marin',
-    email: 'redessocialesatencionaclientes@gmail.com',
-    role: 'sales',
-    initials: 'DM',
-    department: 'Comercialización y Ventas',
-    modules: ['commercial', 'sales'],
-    showInSalesBoard: true,
-    showInMarketing: false
   },
   {
     id: 'usr-camila-martinez',
@@ -299,12 +275,6 @@ export const DESIGN_RESPONSIBLES = [
     email: 'artes.grupoorganico@gmail.com',
     role: 'Administrador · Marketing y Comunicación',
     initials: 'MA'
-  },
-  {
-    name: 'Estefania Azcona',
-    email: 'mkt.gohb@gmail.com',
-    role: 'Marketing, Ventas y Comercialización',
-    initials: 'EA'
   },
   {
     name: 'Alejandra Ocaña',
