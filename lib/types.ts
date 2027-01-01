@@ -136,9 +136,9 @@ export const TEAM_USERS_DIRECTORY: DirectoryUserDef[] = [
     modules: ['commercial', 'sales'],
     showInSalesBoard: true,
     showInMarketing: false,
-    commercialGoalMXN: 241600,
-    commercialAnnualGoalMXN: 2899200,
-    commercialGoalOrder: 7
+    commercialGoalMXN: 362200,
+    commercialAnnualGoalMXN: 4446400,
+    commercialGoalOrder: 4
   },
   {
     id: 'usr-camila-martinez',
@@ -149,7 +149,9 @@ export const TEAM_USERS_DIRECTORY: DirectoryUserDef[] = [
     department: 'Comercialización y Ventas',
     modules: ['commercial', 'sales'],
     showInSalesBoard: true,
-    showInMarketing: false
+    showInMarketing: false,
+    commercialGoalMXN: 241000,
+    commercialGoalOrder: 8
   }
 ];
 
