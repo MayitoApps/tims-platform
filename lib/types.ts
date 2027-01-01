@@ -122,8 +122,8 @@ export const TEAM_USERS_DIRECTORY: DirectoryUserDef[] = [
     modules: ['marketing', 'commercial', 'sales'],
     showInSalesBoard: true,
     showInMarketing: false,
-    commercialGoalMXN: 362200,
-    commercialAnnualGoalMXN: 4446400,
+    commercialGoalMXN: 482700,
+    commercialAnnualGoalMXN: 5792400,
     commercialGoalOrder: 2
   },
   {
